@@ -1,6 +1,6 @@
 import { isPreUnlocked } from "@/lib/skill";
 import { subjectVars } from "@/components/subject-ui";
-import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { catalog } from "@/data/catalog";
 import { ExamRunner } from "@/components/exam/ExamRunner";
 import { preloadExamImages } from "@/lib/preload-exam";
@@ -8,7 +8,8 @@ import { ExamIntro } from "@/components/exam/ExamIntro";
 import { useEffect, useState } from "react";
 import { Timer, Lock } from "lucide-react";
 import { toast } from "sonner";
-import { loadAttempts, saveAttempt, waitForAttemptUpload } from "@/lib/progress";
+import { loadAttempts } from "@/lib/progress";
+import { annualPracticeSubmitted, finishAnnualPractice, startAnnualPractice, type PracticeTime } from "@/lib/annual-practice";
 import { useAccount } from "@/lib/session";
 import { hasFullContentAccess } from "@/lib/access";
 
@@ -54,10 +55,10 @@ export const Route = createFileRoute("/_authenticated/exam/$key")({
 function ExamPage() {
   const account = useAccount();
   const { key } = Route.useLoaderData();
-  const exam = catalog[key]!;
-  const navigate = useNavigate();
+  const exam = catalog[key];
   const sKey = `exam-time-${key}`;
-  const [time, setTime] = useState<{ start: number; end?: number; mock?: boolean } | null>(null);
+  const [time, setTime] = useState<PracticeTime | null>(null);
+  const [reviewable, setReviewable] = useState(false);
   const [started, setStarted] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [open, setOpen] = useState<boolean | null>(null);
@@ -70,9 +71,10 @@ function ExamPage() {
     try {
       const raw = localStorage.getItem(sKey);
       setTime(raw ? JSON.parse(raw) : null);
+      setReviewable(annualPracticeSubmitted(key));
     } catch { /* ignore */ }
     setStarted(false);
-  }, [sKey]);
+  }, [sKey, key]);
   const save = (t: { start: number; end?: number; mock?: boolean } | null) => {
     setTime(t);
     if (t) localStorage.setItem(sKey, JSON.stringify(t)); else localStorage.removeItem(sKey);
@@ -84,20 +86,15 @@ function ExamPage() {
   }, [started, time]);
 
   const start = (mock: boolean) => {
-    if (!time || time.end) {
-      localStorage.removeItem(`exam-answers-${key}`);
-      save({ start: Date.now(), mock });
-    }
+    setTime(startAnnualPractice(key, mock));
+    setReviewable(false);
     setNow(Date.now());
     setStarted(true);
   };
-  const onStatus = (submitted: boolean, answers: Record<string, unknown>, reason?: "exit"): void | Promise<void> => {
+  const onStatus = (submitted: boolean, answers: Record<string, unknown>): void => {
     if (submitted && time && !time.end) {
-      save({ ...time, end: Date.now() });
-      const id = `full-${key}-${time.start}`;
-      saveAttempt("full", id, exam, answers, `${exam.title} ปี ${exam.year}${time.mock ? " (สอบจริง)" : ""}`, { back: `/exam/${key}`, ms: Math.min(Date.now() - time.start, time.mock ? exam.minutes * 60000 : Infinity) });
-      if (reason === "exit") return waitForAttemptUpload(id).catch(() => {});
-      void navigate({ to: "/result/$id", params: { id } });
+      setTime(finishAnnualPractice(key, time, answers));
+      setReviewable(true);
     }
     if (!submitted && time?.end) save({ start: Date.now(), mock: !!time.mock });
   };
@@ -137,9 +134,9 @@ function ExamPage() {
           <Link to="/bank/$level/$subject" params={{ level: exam.level, subject: exam.subject }} className="font-semibold text-primary underline">ไปที่ PRE O-NET</Link>
         </div>
       ) : started ? (
-        <ExamRunner exam={exam} storageKey={key} onStatus={onStatus} mock={!!time?.mock && !time.end} timeUp={!!time?.mock && !time.end && remain <= 0} />
+        <ExamRunner exam={exam} storageKey={key} onStatus={onStatus} practiceOnly mock={!!time?.mock && !time.end} timeUp={!!time?.mock && !time.end && remain <= 0} />
       ) : (
-        <ExamIntro exam={exam} onStart={start} resumable={!!time && !time.end} resumeMock={!!time?.mock} />
+        <ExamIntro exam={exam} onStart={start} resumable={false} practiceOnly onReview={reviewable ? () => setStarted(true) : undefined} />
       )}
     </div>
   );

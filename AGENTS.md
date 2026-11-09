@@ -42,6 +42,7 @@ use the editor.
 - Unlocking yearly sets, round 2 and analysis is gated by a finished `pre1` attempt (`isPreUnlocked` in src/lib/skill.ts), so the gate lives in one tested place.
 - Exam screens recolour `--primary` to the subject colour via `subjectVars`, so components keep using `primary` tokens.
 - ExamRunner owns the shared router/pagehide exit guard and notifies sessions with an exit reason; each session saves without redirecting so confirmed exits preserve the intended destination and completed attempts cannot resume.
+- Annual exam practice uses device-only answer/timer state through annual-practice.ts and submitted ExamRunner review, never saveAttempt/upload, to keep practice out of assessment analytics.
 - Teacher PRE resets use an authenticated atomic SQL function with school/role checks and durable reset timestamps; protected navigation clears stale device answers and a database trigger rejects re-uploaded reset results.
 - Math post-exam study resolves canonical questions by saved attempt question IDs and uses shared MathSolution for results and submitted exam review; static teaching notes never change original questions or answer keys and incomplete source explanations are flagged.
 - Admin role (app_role 'admin') signs in with first name "admin"; all admin data goes through src/lib/admin.functions.ts, which checks has_role before using the service client, so RLS stays school-scoped for everyone else.
