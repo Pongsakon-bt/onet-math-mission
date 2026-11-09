@@ -8,16 +8,25 @@ import { hints } from "@/data/hints";
 import { Rich } from "./Rich";
 import { FigureView, ShapeChoice } from "./Figures";
 import { Speak } from "./Speak";
+import { useExamExit } from "./useExamExit";
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 
 type Answers = Record<string, unknown>;
 
-export function ExamRunner({ exam, storageKey, onStatus, mock, timeUp }: { exam: Exam; storageKey: string; onStatus?: (submitted: boolean, answers: Record<string, unknown>) => void; mock?: boolean; timeUp?: boolean }) {
+export function ExamRunner({ exam, storageKey, onStatus, mock, timeUp }: { exam: Exam; storageKey: string; onStatus?: (submitted: boolean, answers: Record<string, unknown>, reason?: "exit") => void | Promise<void>; mock?: boolean; timeUp?: boolean }) {
   const key = `exam-answers-${storageKey}`;
   const [answers, setAnswers] = useState<Answers>({});
   const [idx, setIdx] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const exited = useRef(false);
+  const exit = useExamExit(loaded && !submitted, () => {
+    exited.current = true;
+    localStorage.setItem(key, JSON.stringify({ answers, submitted: true }));
+    setSubmitted(true);
+    return onStatus?.(true, answers, "exit");
+  });
 
   useEffect(() => {
     try {
@@ -38,22 +47,23 @@ export function ExamRunner({ exam, storageKey, onStatus, mock, timeUp }: { exam:
   }, [answers, submitted, loaded, key]);
 
   useEffect(() => {
-    if (loaded) onStatus?.(submitted, answers);
+    if (loaded && !exited.current) void onStatus?.(submitted, answers);
   }, [submitted, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (loaded && timeUp && !submitted) { setConfirm(false); setSubmitted(true); } }, [timeUp, loaded, submitted]);
 
   const qs = exam.questions;
-  const q = qs[idx] ?? qs[0]!;
+  const q = qs[idx] ?? qs[0];
   const result = useMemo(() => scoreExam(exam, answers), [exam, answers]);
   const answeredCount = qs.filter((x) => isAnswered(x, answers[x.id])).length;
   const left = qs.length - answeredCount;
-  const setAns = (v: unknown) => !submitted && setAnswers((a) => ({ ...a, [q.id]: v }));
+  const setAns = (v: unknown) => { if (!submitted && q) setAnswers((a) => ({ ...a, [q.id]: v })); };
 
   const nextUnanswered = () => {
     for (let k = 1; k <= qs.length; k++) {
       const j = (idx + k) % qs.length;
-      if (!isAnswered(qs[j]!, answers[qs[j]!.id])) return j;
+      const question = qs[j];
+      if (question && !isAnswered(question, answers[question.id])) return j;
     }
     return -1;
   };
@@ -67,8 +77,22 @@ export function ExamRunner({ exam, storageKey, onStatus, mock, timeUp }: { exam:
     setSubmitted(true);
   };
 
+  if (!q) return null;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col" style={subjectVars(exam.subject)}>
+      <AlertDialog open={exit.blocked} onOpenChange={(open) => { if (!open) exit.cancel(); }}>
+        <AlertDialogContent className="max-w-[calc(100%-2rem)] sm:max-w-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle>ออกและจบการสอบหรือไม่?</AlertDialogTitle>
+            <AlertDialogDescription>หากออกตอนนี้ ระบบจะส่งคำตอบที่ทำไว้ {answeredCount}/{qs.length} ข้อ และหยุดเวลา ข้อที่ยังไม่ตอบจะไม่ได้คะแนน และกลับมาทำต่อรอบนี้ไม่ได้</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={exit.cancel}>กลับไปทำข้อสอบ</AlertDialogCancel>
+            <AlertDialogAction onClick={(event) => { event.preventDefault(); void exit.confirm(); }}>ส่งคำตอบและออก</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <QuestionStrip exam={exam} idx={idx} setIdx={setIdx} answers={answers} submitted={submitted} answeredCount={answeredCount} result={result} />
 
       <article key={q.id} className="animate-in fade-in mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col px-3 py-2 sm:px-4">
@@ -122,7 +146,7 @@ export function ExamRunner({ exam, storageKey, onStatus, mock, timeUp }: { exam:
           )}
           <div className="flex-1" />
           {submitted ? (
-            <Button variant="outline" size="sm" onClick={() => { setAnswers({}); setSubmitted(false); setIdx(0); }}>
+            <Button variant="outline" size="sm" onClick={() => { exited.current = false; setAnswers({}); setSubmitted(false); setIdx(0); }}>
               <RotateCcw /> ทำใหม่
             </Button>
           ) : confirm ? (

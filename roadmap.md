@@ -1,5 +1,6 @@
 # Roadmap
-- [x] Distinct PRE O-NET buttons; proposed paused elapsed time on leaving, resume saved answers, stop on submission and reset on a new round. Timer implementation awaits user's choice.
+- [x] End an in-progress exam on confirmed exit; browser confirmed cancellation, single saved result, stopped timer, accepted/cancelled reload and desktop/mobile warning.
+- [x] Teachers reset selected PRE subject/round in their school atomically; test student completed PRE1, teacher reset it, student reopened with no stale result; direct student reset denied. 14 tests pass.
 - [x] Automatic AI essay scores and feedback after submission; live signed-in submission produced 11/15, persisted after reload; 15 tests pass. Objective analytics remain separate from essay totals.
 - [x] Teachers have full learning/exam access without milestones; verified all 8 subject banks, PRE2, yearly exam questions, development and a cached drill using a teacher session; 25 tests pass.
 - [x] School-only teacher learning links: 3-slot limit; signed-in teacher create/read verified, fourth slot and cross-school writes rejected; three button colors verified.

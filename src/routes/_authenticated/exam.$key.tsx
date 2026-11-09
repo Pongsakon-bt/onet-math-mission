@@ -8,7 +8,7 @@ import { ExamIntro } from "@/components/exam/ExamIntro";
 import { useEffect, useState } from "react";
 import { Timer, Lock } from "lucide-react";
 import { toast } from "sonner";
-import { loadAttempts, saveAttempt } from "@/lib/progress";
+import { loadAttempts, saveAttempt, waitForAttemptUpload } from "@/lib/progress";
 import { useAccount } from "@/lib/session";
 import { hasFullContentAccess } from "@/lib/access";
 
@@ -84,15 +84,19 @@ function ExamPage() {
   }, [started, time]);
 
   const start = (mock: boolean) => {
-    if (!time || time.end) save({ start: Date.now(), mock });
+    if (!time || time.end) {
+      localStorage.removeItem(`exam-answers-${key}`);
+      save({ start: Date.now(), mock });
+    }
     setNow(Date.now());
     setStarted(true);
   };
-  const onStatus = (submitted: boolean, answers: Record<string, unknown>) => {
+  const onStatus = (submitted: boolean, answers: Record<string, unknown>, reason?: "exit"): void | Promise<void> => {
     if (submitted && time && !time.end) {
       save({ ...time, end: Date.now() });
       const id = `full-${key}-${time.start}`;
       saveAttempt("full", id, exam, answers, `${exam.title} ปี ${exam.year}${time.mock ? " (สอบจริง)" : ""}`, { back: `/exam/${key}`, ms: Math.min(Date.now() - time.start, time.mock ? exam.minutes * 60000 : Infinity) });
+      if (reason === "exit") return waitForAttemptUpload(id).catch(() => {});
       void navigate({ to: "/result/$id", params: { id } });
     }
     if (!submitted && time?.end) save({ start: Date.now(), mock: !!time.mock });

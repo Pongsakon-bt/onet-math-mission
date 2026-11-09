@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, FileDown, PenLine, Sparkles } from "lucide-react";
+import { ArrowLeft, FileDown, PenLine, Sparkles, RotateCcw } from "lucide-react";
 import { printReport } from "@/lib/print-report";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,8 @@ import { cn } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
 import { suggestEssayGrade } from "@/lib/insights.functions";
 import { PredictionCard } from "@/components/PredictionCard";
+import { teacherResetPre } from "@/lib/pre-reset.functions";
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/_authenticated/teacher_/$studentId")({
   head: () => {
@@ -53,6 +55,9 @@ function StudentPage() {
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [essays, setEssays] = useState<Essay[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [resetKind, setResetKind] = useState<"pre1" | "pre2" | null>(null);
+  const [resetBusy, setResetBusy] = useState(false);
+  const resetPre = useServerFn(teacherResetPre);
 
   useEffect(() => {
     if (!acc || acc.role !== "teacher") return;
@@ -98,6 +103,18 @@ function StudentPage() {
   const subject: Subject = (Object.keys(SUBJECT_NAMES) as string[]).includes(search.subject ?? "") ? (search.subject as Subject) : (groups[0]?.subject ?? "math");
   const pick = (l: Level, s: Subject) => navigate({ search: { level: l, subject: s }, replace: true });
   const shown = groups.filter((g) => g.level === level && g.subject === subject);
+  const confirmReset = async () => {
+    if (!resetKind || resetBusy) return;
+    setResetBusy(true);
+    const response = await resetPre({ data: { studentId, level, subject, kind: resetKind } }).catch(() => ({ ok: false as const, error: "รีเซ็ตไม่สำเร็จ กรุณาลองใหม่" }));
+    setResetBusy(false);
+    if (!response.ok) { toast.error(response.error); return; }
+    const removed = new Set(attempts.filter((a) => a.level === level && a.subject === subject && a.kind === resetKind).map((a) => a.id));
+    setAttempts((list) => list.filter((a) => !removed.has(a.id)));
+    setEssays((list) => list.filter((e) => !removed.has(e.attempt_id)));
+    setResetKind(null);
+    toast.success("รีเซ็ตแล้ว ให้นักเรียนเปิดหน้า PRE O-NET ใหม่เพื่อเริ่มสอบอีกครั้ง");
+  };
 
   if (acc === undefined) return <PageShell title="ผลรายคน"><div className="flex flex-1 items-center justify-center text-muted-foreground">กำลังโหลด...</div></PageShell>;
   if (!acc || acc.role !== "teacher") return (
@@ -131,6 +148,17 @@ function StudentPage() {
               </div>
 
               <PredictionCard level={level} subject={subject} attempts={attempts} studentId={studentId} />
+              {loaded && name && <div className="no-print flex flex-wrap items-center gap-2 border-y border-border py-3">
+                <span className="text-sm font-semibold">รีเซ็ต PRE · {SUBJECT_NAMES[subject]} {LEVEL_NAMES[level]}</span>
+                <Button size="sm" variant="outline" onClick={() => setResetKind("pre1")}><RotateCcw /> ครั้งที่ 1</Button>
+                <Button size="sm" variant="outline" onClick={() => setResetKind("pre2")}><RotateCcw /> ครั้งที่ 2</Button>
+              </div>}
+              <AlertDialog open={resetKind !== null} onOpenChange={(open) => { if (!open && !resetBusy) setResetKind(null); }}>
+                <AlertDialogContent className="max-w-[calc(100%-2rem)] sm:max-w-lg">
+                  <AlertDialogHeader><AlertDialogTitle>รีเซ็ตการสอบ {resetKind === "pre1" ? "ครั้งที่ 1" : "ครั้งที่ 2"}?</AlertDialogTitle><AlertDialogDescription>ลบผล PRE และคำตอบรอบที่เลือกของ {name} วิชา{SUBJECT_NAMES[subject]} {LEVEL_NAMES[level]} เพื่อให้เริ่มสอบใหม่ ผลวิชาอื่นและข้อฝึกจะไม่ถูกลบ ให้นักเรียนเปิดหน้า PRE O-NET ใหม่หลังรีเซ็ต</AlertDialogDescription></AlertDialogHeader>
+                  <AlertDialogFooter><AlertDialogCancel disabled={resetBusy}>ยกเลิก</AlertDialogCancel><AlertDialogAction disabled={resetBusy} onClick={(event) => { event.preventDefault(); void confirmReset(); }}>{resetBusy ? "กำลังรีเซ็ต..." : "ยืนยันรีเซ็ต"}</AlertDialogAction></AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
 
               {essays.length > 0 && (
                 <section className="no-print rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">

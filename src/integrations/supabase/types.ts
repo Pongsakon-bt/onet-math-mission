@@ -233,6 +233,41 @@ export type Database = {
         }
         Relationships: []
       }
+      pre_exam_resets: {
+        Row: {
+          kind: string
+          level: string
+          reset_at: string
+          student_id: string
+          subject: string
+          teacher_id: string
+        }
+        Insert: {
+          kind: string
+          level: string
+          reset_at?: string
+          student_id: string
+          subject: string
+          teacher_id: string
+        }
+        Update: {
+          kind?: string
+          level?: string
+          reset_at?: string
+          student_id?: string
+          subject?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pre_exam_resets_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           active: boolean
@@ -485,6 +520,15 @@ export type Database = {
         Returns: boolean
       }
       my_school: { Args: { _user_id: string }; Returns: string }
+      teacher_reset_pre: {
+        Args: {
+          _kind: string
+          _level: string
+          _student_id: string
+          _subject: string
+        }
+        Returns: string
+      }
       teacher_school: { Args: { _user_id: string }; Returns: string }
     }
     Enums: {

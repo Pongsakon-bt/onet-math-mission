@@ -8,7 +8,7 @@ import { topicFrequency } from "@/data/analysis";
 import { strandsFor } from "@/data/strands";
 import type { Level } from "@/data/catalog";
 import type { Subject } from "@/data/exam-types";
-import { loadAttempts, saveAttempt, strandScores, levelOf, type AttemptKind } from "@/lib/progress";
+import { loadAttempts, saveAttempt, waitForAttemptUpload, strandScores, levelOf, type AttemptKind } from "@/lib/progress";
 
 type Props = {
   sid: string;
@@ -31,7 +31,7 @@ type Props = {
 export function QuizSession({ sid, kind, level, subject, title, perStrand = 4, strand, all, preSize, askSave }: Props) {
   const pool = useMemo(() => poolFor(level, subject), [level, subject]);
   const setKey = `preonet-set-${sid}`;
-  const [state, setState] = useState<{ ids: string[]; round: number; saved: boolean; start?: number } | null>(null);
+  const [state, setState] = useState<{ ids: string[]; round: number; saved: boolean; start?: number; end?: number } | null>(null);
 
   const newSet = (round: number) => {
     const seen = new Set(loadAttempts().filter((a) => a.level === level && a.subject === subject).flatMap((a) => a.items.map((i) => i.qid)));
@@ -61,16 +61,18 @@ export function QuizSession({ sid, kind, level, subject, title, perStrand = 4, s
   if (!state || !exam) return <div className="flex flex-1 items-center justify-center text-muted-foreground">กำลังสุ่มข้อสอบ...</div>;
   if (!exam.questions.length) return <div className="flex flex-1 items-center justify-center p-6 text-center text-muted-foreground">ยังไม่มีข้อสอบในเรื่องนี้</div>;
 
-  const save = (answers: Record<string, unknown>) => {
+  const save = (answers: Record<string, unknown>, exiting = false): void | Promise<void> => {
       const id = `${sid}-${state.round}-${Date.now()}`;
       saveAttempt(kind, id, exam, answers, title, { back: window.location.pathname + window.location.search, ...(state.start ? { ms: Date.now() - state.start } : {}) });
-      const s = { ...state, saved: true };
+      const s = { ...state, saved: true, end: Date.now() };
       localStorage.setItem(setKey, JSON.stringify(s));
       setState(s);
+      if (exiting) return waitForAttemptUpload(id).catch(() => {});
       void navigate({ to: "/result/$id", params: { id } });
   };
-  const onStatus = (sub: boolean, answers: Record<string, unknown>) => {
+  const onStatus = (sub: boolean, answers: Record<string, unknown>, reason?: "exit"): void | Promise<void> => {
     setSubmitted(sub);
+    if (sub && reason === "exit" && !state.saved) return save(answers, true);
     if (sub && askSave) { setPending(answers); return; }
     if (sub && !state.saved) save(answers);
   };
@@ -106,7 +108,7 @@ export function QuizSession({ sid, kind, level, subject, title, perStrand = 4, s
           </div>
         </div>
       )}
-      {!submitted && state.start && <Elapsed start={state.start} />}
+      {!submitted && !state.saved && state.start && <Elapsed start={state.start} />}
       <ExamRunner key={state.round} exam={exam} storageKey={`${sid}-${state.round}`} onStatus={onStatus} />
     </>
   );

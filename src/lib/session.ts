@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Role } from "./account-id";
 import { clearLocalProgress, loadAttempts, mergeAttempts, type Attempt, type EssayAnswer } from "./progress";
+import { applyPreResets } from "./pre-reset";
 
 export type Account = { id: string; first: string; last: string; school: string; schoolName: string; role: Role | "admin"; grade: string | null; room: string | null };
 
@@ -98,6 +99,7 @@ export const fromRow = (r: AttemptRow): Attempt => ({
 export async function syncMyAttempts(): Promise<Attempt[] | null> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return null;
+  await syncPreResets();
   const { data } = await supabase.from("attempts").select("id, kind, level, subject, label, at, ms, items").eq("user_id", session.user.id).limit(2000);
   return mergeAttempts((data ?? []).map(fromRow));
 }
@@ -105,7 +107,17 @@ export async function syncMyAttempts(): Promise<Attempt[] | null> {
 /** After sign-in: upload every attempt stored on this device so the teacher can see earlier work. */
 export async function uploadLocalAttempts() {
   const { data: { session } } = await supabase.auth.getSession();
+  if (session) await syncPreResets();
   const list = loadAttempts();
   if (!session || !list.length) return;
   await supabase.from("attempts").upsert(list.map((a) => toRow(session.user.id, a)));
+}
+
+/** Apply teacher reset markers before entering assessments or uploading stale local results. */
+export async function syncPreResets() {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return;
+  const { data, error } = await supabase.from("pre_exam_resets").select("level,subject,kind,reset_at").eq("student_id", session.user.id);
+  if (error) throw new Error("ตรวจสถานะการสอบไม่สำเร็จ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่");
+  applyPreResets(data ?? []);
 }

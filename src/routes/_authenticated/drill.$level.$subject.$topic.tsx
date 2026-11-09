@@ -11,7 +11,7 @@ import { analyzeSubject } from "@/data/analysis";
 import type { Exam, Question } from "@/data/exam-types";
 import { getDrillSet } from "@/lib/drill.functions";
 import { useAccount } from "@/lib/session";
-import { loadAttempts, saveAttempt } from "@/lib/progress";
+import { loadAttempts, saveAttempt, waitForAttemptUpload } from "@/lib/progress";
 import { nextTopic, topicSkill, topicStatus } from "@/lib/skill";
 import { cn } from "@/lib/utils";
 
@@ -53,9 +53,12 @@ function DrillPage() {
   const exam: Exam | null = useMemo(() => items && ({ level, subject, year: 0, title: `ข้อสอบย่อย: ${topic}`, code: "ฝึก", examDate: "", minutes: 40, questions: items }), [items, level, subject, topic]);
   const sid = `drill-${level}-${subject}-${idx}`;
 
-  const onStatus = (sub: boolean, answers: Record<string, unknown>) => {
+  const onStatus = (sub: boolean, answers: Record<string, unknown>, reason?: "exit"): void | Promise<void> => {
     if (!sub || !exam || result) return;
-    const a = saveAttempt("drill", `${sid}-${Date.now()}`, exam, answers, `ข้อสอบย่อย: ${topic}`, { back: window.location.pathname });
+    const attemptKey = `drill-attempt-${sid}-${round}`;
+    const previous = localStorage.getItem(attemptKey);
+    const a = loadAttempts().find((attempt) => attempt.id === previous) ?? saveAttempt("drill", `${sid}-${Date.now()}`, exam, answers, `ข้อสอบย่อย: ${topic}`, { back: window.location.pathname });
+    localStorage.setItem(attemptKey, a.id);
     const correct = a.items.filter((i) => i.correct).length;
     const all = loadAttempts();
     const an = analyzeSubject(level, subject);
@@ -64,6 +67,7 @@ function DrillPage() {
     const strandIdx = an.strands.find((z) => z.name === an.topics[Number(idx)]?.strand)?.index ?? -1;
     setStrand(strandIdx);
     setResult({ correct, total: a.items.length, skill: rows.find((r) => r.topic === topic)?.skill ?? null, next: nx && { topic: nx.topic, index: nx.index } });
+    if (reason === "exit") return waitForAttemptUpload(a.id).catch(() => {});
   };
 
   let body;

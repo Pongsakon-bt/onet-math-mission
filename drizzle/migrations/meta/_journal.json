@@ -85,6 +85,13 @@
       "when": 1794228462552,
       "tag": "0011_essay_ai_service_pause",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1794229217323,
+      "tag": "0012_teacher_pre_exam_resets",
+      "breakpoints": true
     }
   ]
 }
