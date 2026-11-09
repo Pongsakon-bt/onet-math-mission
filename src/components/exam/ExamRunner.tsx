@@ -10,6 +10,7 @@ import { FigureView, ShapeChoice } from "./Figures";
 import { Speak } from "./Speak";
 import { useExamExit } from "./useExamExit";
 import { MathSolution } from "./MathSolution";
+import { ThaiSolution } from "./ThaiSolution";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 
 type Answers = Record<string, unknown>;
@@ -130,7 +131,7 @@ export function ExamRunner({ exam, storageKey, onStatus, mock, timeUp, practiceO
             {q.type === "multi" && <MultiInput q={q} value={(answers[q.id] as number[]) ?? []} onChange={setAns} submitted={submitted} />}
             {q.type === "numeric" && <NumericInput q={q} value={(answers[q.id] as string) ?? ""} onChange={setAns} submitted={submitted} />}
             {q.type === "truefalse" && <TrueFalseInput q={q} value={(answers[q.id] as Record<string, boolean>) ?? {}} onChange={setAns} submitted={submitted} />}
-            {submitted && exam.subject === "math" ? <MathSolution question={q} /> : mock && !submitted ? <p className="rounded-xl bg-secondary/60 p-3 text-xs text-muted-foreground">โหมดสอบจริง: ไม่มีคำใบ้ เฉลยจะแสดงหลังส่งกระดาษคำตอบ</p> : <HintBox q={q} submitted={submitted} />}
+            {submitted && exam.subject === "math" ? <MathSolution question={q} /> : submitted && exam.subject === "thai" ? <ThaiSolution question={q} /> : mock && !submitted ? <p className="rounded-xl bg-secondary/60 p-3 text-xs text-muted-foreground">โหมดสอบจริง: ไม่มีคำใบ้ เฉลยจะแสดงหลังส่งกระดาษคำตอบ</p> : <HintBox q={q} submitted={submitted} />}
           </section>
         </div>
       </article>

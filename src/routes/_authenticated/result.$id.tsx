@@ -10,6 +10,7 @@ import { loadAttempts, levelOf, type Attempt } from "@/lib/progress";
 import { cn } from "@/lib/utils";
 import { EssayResults } from "@/components/EssayResults";
 import { MathStudy } from "@/components/MathStudy";
+import { ThaiStudy } from "@/components/ThaiStudy";
 
 const LEVEL_NAMES = { p6: "ป.6", m3: "ม.3" } as const;
 const KIND = { diagnostic: "วัดความรู้พื้นฐาน", practice: "ฝึกทำ", retest: "ทดสอบหลังเรียน", full: "ข้อสอบเต็มชุด", drill: "ข้อสอบย่อย", pre1: "PRE O-NET ครั้งที่ 1", pre2: "PRE O-NET ครั้งที่ 2" } as const;
@@ -84,6 +85,7 @@ function ResultPage() {
 
           <EssayResults attemptId={id} objectiveScore={stats.pts} objectiveMax={stats.max} />
           {a.subject === "math" && <MathStudy attempt={a} />}
+          {a.subject === "thai" && <ThaiStudy attempt={a} />}
 
           <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
             <h2 className="font-display text-xl">ผลแยกตามสาระ (ปรนัย)</h2>
