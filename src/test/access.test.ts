@@ -4,6 +4,7 @@ import { canShowDashboard, hasFullContentAccess } from "@/lib/access";
 
 const { getUser } = vi.hoisted(() => ({ getUser: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { getUser } } }));
+vi.mock("@/lib/session", () => ({ syncPreResets: vi.fn().mockResolvedValue(undefined) }));
 import { Route } from "@/routes/_authenticated/route";
 
 describe("Signed-in access", () => {

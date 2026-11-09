@@ -82,7 +82,7 @@ export function ExamRunner({ exam, storageKey, onStatus, mock, timeUp }: { exam:
   return (
     <div className="flex min-h-0 flex-1 flex-col" style={subjectVars(exam.subject)}>
       <AlertDialog open={exit.blocked} onOpenChange={(open) => { if (!open) exit.cancel(); }}>
-        <AlertDialogContent className="w-[calc(100%-2rem)]">
+        <AlertDialogContent className="max-w-[calc(100%-2rem)] sm:max-w-lg">
           <AlertDialogHeader>
             <AlertDialogTitle>ออกและจบการสอบหรือไม่?</AlertDialogTitle>
             <AlertDialogDescription>หากออกตอนนี้ ระบบจะส่งคำตอบที่ทำไว้ {answeredCount}/{qs.length} ข้อ และหยุดเวลา ข้อที่ยังไม่ตอบจะไม่ได้คะแนน และกลับมาทำต่อรอบนี้ไม่ได้</AlertDialogDescription>
