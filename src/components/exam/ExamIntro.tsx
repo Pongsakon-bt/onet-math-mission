@@ -70,7 +70,7 @@ const ranges = (nos: number[]) => {
   return out.join(", ");
 };
 
-export function ExamIntro({ exam, onStart, resumable, resumeMock, practiceOnly, onReview }: { exam: Exam; onStart: (mock: boolean) => void; resumable: boolean; resumeMock?: boolean; practiceOnly?: boolean; onReview?: () => void }) {
+export function ExamIntro({ exam, onStart, resumable, resumeMock, practiceOnly, onReview }: { exam: Exam; onStart: (mock: boolean) => void; resumable: boolean; resumeMock?: boolean; practiceOnly?: boolean; onReview?: (() => void) | undefined }) {
   const a = analyzeExam(exam);
   return (
     <main className="min-h-0 flex-1 overflow-y-auto">
