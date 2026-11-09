@@ -11,6 +11,8 @@ import { loadAttempts } from "@/lib/progress";
 import { attemptPct, preRound1 } from "@/lib/skill";
 import bannerP6 from "@/assets/banner-p6.webp";
 import bannerM3 from "@/assets/banner-m3.webp";
+import { useAccount } from "@/lib/session";
+import { hasFullContentAccess } from "@/lib/access";
 
 const INFO: Record<Level, { short: string; full: string; banner: string; tag: string }> = {
   p6: { short: "ป.6", full: "ประถมศึกษาปีที่ 6", banner: bannerP6, tag: "ข้อสอบจริงย้อนหลัง ทำบนจอได้ พร้อมคำใบ้" },
@@ -18,6 +20,7 @@ const INFO: Record<Level, { short: string; full: string; banner: string; tag: st
 };
 
 export function LevelPage({ level }: { level: Level }) {
+  const fullAccess = hasFullContentAccess(useAccount());
   const router = useRouter();
   const [subject, setSubject] = useState<Subject | null>(null);
   const [pre, setPre] = useState<Record<string, number | null>>({});
@@ -54,7 +57,7 @@ export function LevelPage({ level }: { level: Level }) {
             const sets = yearsFor(level, s.key);
             const open = subject === s.key;
             const score = pre[s.key] ?? null;
-            const unlocked = score !== null;
+            const unlocked = fullAccess || score !== null;
             return (
               <div key={s.key} className={cn("rounded-2xl border-2 bg-card shadow-paper transition", open ? "border-current" : "border-border", s.text)}>
                 <button onClick={() => setSubject(open ? null : s.key)} disabled={sets.length === 0}
@@ -73,7 +76,7 @@ export function LevelPage({ level }: { level: Level }) {
                       <Library className="h-7 w-7" />
                       <div>
                         <p className="font-display text-lg leading-tight">PRE O-NET</p>
-                        <p className="mt-1 text-xs opacity-90">{unlocked ? `ครั้งที่ 1 ได้ ${score}% · ทำรายปี/ครั้งที่ 2 ได้แล้ว` : "เริ่มที่ครั้งที่ 1 (40 ข้อ)"}</p>
+                        <p className="mt-1 text-xs opacity-90">{score !== null ? `ครั้งที่ 1 ได้ ${score}% · ทำรายปี/ครั้งที่ 2 ได้แล้ว` : fullAccess ? "ข้อสอบรายปีและ PRE O-NET" : "เริ่มที่ครั้งที่ 1 (40 ข้อ)"}</p>
                       </div>
                     </Link>
                     {unlocked ? (

@@ -19,6 +19,7 @@ import { loadAttempts, loadStudied, strandScores, levelOf, type Attempt } from "
 import { cn } from "@/lib/utils";
 import { syncMyAttempts, useAccount } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
+import { hasFullContentAccess } from "@/lib/access";
 
 const LEVELS: Level[] = ["p6", "m3"];
 const LEVEL_NAMES: Record<Level, string> = { p6: "ป.6", m3: "ม.3" };
@@ -116,7 +117,7 @@ function Dashboard() {
               </div>
             </LevelOverview>
           <div className="space-y-4 border-t border-border pt-4">
-          {all !== null && !tests.length && account?.role !== "admin" ? (
+          {all !== null && !tests.length && !hasFullContentAccess(account) ? (
             <section className="rounded-2xl border border-border bg-card p-6 text-center shadow-paper">
               <p className="font-display text-xl">ยังไม่ได้วัดความรู้พื้นฐาน {SUBJECT_NAMES[subject]} {LEVEL_NAMES[level]}</p>
               <p className="mt-1 text-muted-foreground">ทำแบบวัดสั้น ๆ เพื่อดูว่าแต่ละสาระรู้แค่ไหน</p>

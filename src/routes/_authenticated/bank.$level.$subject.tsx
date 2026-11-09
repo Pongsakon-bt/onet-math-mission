@@ -7,6 +7,8 @@ import { yearsFor, examKey, SUBJECT_NAMES } from "@/data/catalog";
 import { loadAttempts, type Attempt } from "@/lib/progress";
 import { attemptPct, PRE_SIZE, preRound1 } from "@/lib/skill";
 import { cn } from "@/lib/utils";
+import { useAccount } from "@/lib/session";
+import { hasFullContentAccess } from "@/lib/access";
 
 export const Route = createFileRoute("/_authenticated/bank/$level/$subject")({
   loader: ({ params }) => {
@@ -21,13 +23,14 @@ export const Route = createFileRoute("/_authenticated/bank/$level/$subject")({
 });
 
 function BankPage() {
+  const fullAccess = hasFullContentAccess(useAccount());
   const { level, subject } = Route.useLoaderData();
   const s = subjectUi(subject);
   const [all, setAll] = useState<Attempt[] | null>(null);
   useEffect(() => setAll(loadAttempts()), []);
   const pre1 = all ? preRound1(all, level, subject) : undefined;
   const pre2 = (all ?? []).filter((a) => a.level === level && a.subject === subject && a.kind === "pre2").sort((a, b) => b.at - a.at);
-  const unlocked = !!pre1;
+  const unlocked = fullAccess || !!pre1;
 
   return (
     <div className={cn("min-h-dvh", LEVEL_BG[level])} style={subjectVars(subject)}>
@@ -37,7 +40,7 @@ function BankPage() {
         <header className={cn("rounded-3xl p-5 text-primary-foreground shadow-paper", s.color)}>
           <p className="text-sm font-semibold opacity-90">{s.name} {LEVEL_SHORT[level]}</p>
           <h1 className="font-display text-4xl">PRE O-NET</h1>
-          <p className="mt-1 text-sm opacity-90">สอบครั้งที่ 1 ให้เสร็จก่อน เพื่อปลดล็อกข้อสอบรายปี การวิเคราะห์ และการสอบครั้งที่ 2</p>
+          {!fullAccess && <p className="mt-1 text-sm opacity-90">สอบครั้งที่ 1 ให้เสร็จก่อน เพื่อปลดล็อกข้อสอบรายปี การวิเคราะห์ และการสอบครั้งที่ 2</p>}
         </header>
 
         <section className="rounded-3xl border-2 border-primary bg-card p-5 shadow-paper">
@@ -45,13 +48,14 @@ function BankPage() {
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary font-display text-2xl text-primary-foreground">1</span>
             <div className="min-w-0 flex-1">
               <h2 className="font-display text-2xl">PRE O-NET ครั้งที่ 1</h2>
-              <p className="text-sm text-muted-foreground">{PRE_SIZE} ข้อ จากข้อสอบ O-NET จริง ไม่มีข้อที่ต่อเนื่องกัน · <b className="text-foreground">ทำได้ครั้งเดียว ตั้งใจทำจริง ๆ</b></p>
+              <p className="text-sm text-muted-foreground">{PRE_SIZE} ข้อ จากข้อสอบ O-NET จริง ไม่มีข้อที่ต่อเนื่องกัน{!fullAccess && <> · <b className="text-foreground">ทำได้ครั้งเดียว ตั้งใจทำจริง ๆ</b></>}</p>
             </div>
           </div>
           {all === null ? null : pre1 ? (
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-2 font-semibold text-success"><CheckCircle2 className="h-5 w-5" /> ทำแล้ว · ได้ {attemptPct(pre1)}%</span>
               <Link to="/result/$id" params={{ id: pre1.id }} className="font-semibold underline">ดูผลละเอียด</Link>
+              {fullAccess && <Link to="/preonet/$level/$subject/$round" params={{ level, subject, round: "1" }} className="font-semibold text-primary underline">เปิดข้อสอบครั้งที่ 1</Link>}
             </div>
           ) : (
             <Link to="/preonet/$level/$subject/$round" params={{ level, subject, round: "1" }}

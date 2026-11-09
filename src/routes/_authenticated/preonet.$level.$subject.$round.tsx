@@ -7,6 +7,8 @@ import { LEVEL_SHORT, isLevel, isSubject, pageHead, subjectUi } from "@/componen
 import { SUBJECT_NAMES } from "@/data/catalog";
 import { loadAttempts } from "@/lib/progress";
 import { PRE_SIZE, preRound1 } from "@/lib/skill";
+import { useAccount } from "@/lib/session";
+import { hasFullContentAccess } from "@/lib/access";
 
 export const Route = createFileRoute("/_authenticated/preonet/$level/$subject/$round")({
   loader: ({ params }) => {
@@ -21,6 +23,8 @@ export const Route = createFileRoute("/_authenticated/preonet/$level/$subject/$r
 });
 
 function PrePage() {
+  const account = useAccount();
+  const fullAccess = hasFullContentAccess(account);
   const { level, subject, round } = Route.useLoaderData();
   const [status, setStatus] = useState<{ done1: string | undefined } | null>(null);
   useEffect(() => setStatus({ done1: preRound1(loadAttempts(), level, subject)?.id }), [level, subject]);
@@ -28,8 +32,8 @@ function PrePage() {
   const back = <Link to="/bank/$level/$subject" params={{ level, subject }} className="font-semibold underline">กลับหน้า PRE O-NET</Link>;
 
   let body;
-  if (!status) body = <div className="flex flex-1 items-center justify-center text-muted-foreground">กำลังเตรียมข้อสอบ...</div>;
-  else if (round === "1" && status.done1)
+  if (!status || account === undefined) body = <div className="flex flex-1 items-center justify-center text-muted-foreground">กำลังเตรียมข้อสอบ...</div>;
+  else if (!fullAccess && round === "1" && status.done1)
     body = (
       <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
         <p className="font-display text-xl">ทำ PRE O-NET ครั้งที่ 1 ไปแล้ว</p>
@@ -38,7 +42,7 @@ function PrePage() {
         {back}
       </div>
     );
-  else if (round === "2" && !status.done1)
+  else if (!fullAccess && round === "2" && !status.done1)
     body = (
       <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
         <Lock className="h-8 w-8 text-muted-foreground" />
@@ -52,12 +56,12 @@ function PrePage() {
         sid={`pre${round}-${level}-${subject}`}
         kind={round === "1" ? "pre1" : "pre2"}
         level={level} subject={subject} title={title}
-        preSize={PRE_SIZE} askSave={round === "2"}
+        preSize={PRE_SIZE} askSave={round === "2" || fullAccess}
       />
     );
 
   return (
-    <PageShell title={title} sub={round === "1" ? "ทำได้ครั้งเดียว ตั้งใจทำนะ" : "บันทึกผลหรือสอบใหม่ได้"} subject={subject}>
+    <PageShell title={title} sub={round === "1" && !fullAccess ? "ทำได้ครั้งเดียว ตั้งใจทำนะ" : "บันทึกผลหรือสอบใหม่ได้"} subject={subject}>
       {body}
     </PageShell>
   );
