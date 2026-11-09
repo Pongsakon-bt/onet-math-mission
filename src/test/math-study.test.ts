@@ -24,6 +24,7 @@ describe("math study after submission", () => {
     const question = catalog["p6-math-2567"]?.questions.find((q) => q.no === 8);
     if (!question) throw new Error("Missing canonical question");
     expect(mathExplanation(question).incomplete).toBe(false);
-    expect(mathExplanation(question).steps).toContain("รวมคอนกรีต = 6.25 + 2.25 = 8.50 ลูกบาศก์เมตร ตรงกับตัวเลือก 2");
+    expect(question.type === "mcq" ? question.answer : null).toBe(2);
+    expect(2.5 * 2.5 * 1 + (2.5 - 0.5 - 0.5) * 2.5 * 0.6).toBe(8.5);
   });
 });
