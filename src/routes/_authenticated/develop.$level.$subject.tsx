@@ -9,6 +9,8 @@ import { loadAttempts, type Attempt } from "@/lib/progress";
 import { isPassed, isPreUnlocked, subjectReady, topicSkill } from "@/lib/skill";
 import { StatusPill } from "@/components/StatusPill";
 import { cn } from "@/lib/utils";
+import { useAccount } from "@/lib/session";
+import { hasFullContentAccess } from "@/lib/access";
 
 export const Route = createFileRoute("/_authenticated/develop/$level/$subject")({
   loader: ({ params }) => {
@@ -25,6 +27,7 @@ export const Route = createFileRoute("/_authenticated/develop/$level/$subject")(
 const skillTone = (v: number | null) => (v === null ? "bg-muted-foreground/40" : v < 50 ? "bg-destructive" : v < 75 ? "bg-highlight-strong" : "bg-subj-eng");
 
 function DevelopPage() {
+  const account = useAccount();
   const { level, subject } = Route.useLoaderData();
   const s = subjectUi(subject);
   const [attempts, setAttempts] = useState<Attempt[] | null>(null);
@@ -38,7 +41,7 @@ function DevelopPage() {
   }), [an, attempts, level, subject]);
 
   if (!attempts) return <div className={cn("min-h-dvh", LEVEL_BG[level])}><SiteNav level={level} /></div>;
-  const unlocked = isPreUnlocked(attempts, level, subject);
+  const unlocked = hasFullContentAccess(account) || isPreUnlocked(attempts, level, subject);
   const top = [...rows].sort((a, b) => b.need - a.need).slice(0, 3);
   const scored = rows.filter((r) => r.skill !== null);
   const zoneOpen = (name: string) => openZ ? openZ.has(name) : false;

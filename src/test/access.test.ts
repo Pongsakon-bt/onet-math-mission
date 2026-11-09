@@ -1,12 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { isRedirect } from "@tanstack/react-router";
-import { canShowDashboard } from "@/lib/access";
+import { canShowDashboard, hasFullContentAccess } from "@/lib/access";
 
 const { getUser } = vi.hoisted(() => ({ getUser: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { getUser } } }));
 import { Route } from "@/routes/_authenticated/route";
 
 describe("Signed-in access", () => {
+  it("allows teachers all content without student milestones, like admins", () => {
+    expect(hasFullContentAccess({ role: "teacher" })).toBe(true);
+    expect(hasFullContentAccess({ role: "admin" })).toBe(true);
+  });
+  it("keeps student and signed-out content milestones unchanged", () => {
+    expect(hasFullContentAccess({ role: "student" })).toBe(false);
+    expect(hasFullContentAccess(null)).toBe(false);
+    expect(hasFullContentAccess(undefined)).toBe(false);
+    expect(hasFullContentAccess({ role: "unknown" })).toBe(false);
+  });
   beforeEach(() => getUser.mockReset());
 
   it("hides the personal dashboard for signed-out and unresolved accounts", () => {

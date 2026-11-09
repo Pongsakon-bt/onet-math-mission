@@ -9,6 +9,8 @@ import { useEffect, useState } from "react";
 import { Timer, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { loadAttempts, saveAttempt } from "@/lib/progress";
+import { useAccount } from "@/lib/session";
+import { hasFullContentAccess } from "@/lib/access";
 
 export const Route = createFileRoute("/_authenticated/exam/$key")({
   loader: async ({ params }) => {
@@ -50,6 +52,7 @@ export const Route = createFileRoute("/_authenticated/exam/$key")({
 });
 
 function ExamPage() {
+  const account = useAccount();
   const { key } = Route.useLoaderData();
   const exam = catalog[key]!;
   const navigate = useNavigate();
@@ -58,7 +61,10 @@ function ExamPage() {
   const [started, setStarted] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [open, setOpen] = useState<boolean | null>(null);
-  useEffect(() => setOpen(isPreUnlocked(loadAttempts(), exam.level, exam.subject)), [exam]);
+  useEffect(() => {
+    if (account === undefined) { setOpen(null); return; }
+    setOpen(hasFullContentAccess(account) || isPreUnlocked(loadAttempts(), exam.level, exam.subject));
+  }, [exam, account]);
 
   useEffect(() => {
     try {
@@ -120,7 +126,7 @@ function ExamPage() {
           </div>
         </div>
       </div>
-      {open === false ? (
+      {open === null ? <div className="flex flex-1 items-center justify-center text-muted-foreground">กำลังเตรียมข้อสอบ...</div> : open === false ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
           <Lock className="h-8 w-8 text-muted-foreground" />
           <p className="font-display text-xl">ทำ PRE O-NET ครั้งที่ 1 ก่อน จึงจะทำข้อสอบรายปีได้</p>
