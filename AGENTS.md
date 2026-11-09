@@ -55,3 +55,4 @@ use the editor.
 - School learning resources use three numbered slots and school-scoped RLS, separate from admin system links, so limits and cross-school isolation hold for direct requests too.
 - Teacher/admin curriculum access exemptions use hasFullContentAccess on validated accounts; keep student milestone functions and school-scoped editing policies unchanged because content access is not administrative authority.
 - Tutoring plans use a deterministic curriculum allocator and shared O-NET calendar; the authenticated save function derives teacher/school ownership and recomputes the schedule so browser input cannot assign another school.
+- Science post-exam study resolves canonical IDs and shares ScienceSolution between results and annual review; preserves source steps/keys and flags incomplete explanations.
