@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Add post-submission math study for ป.6/ม.3 across available academic years, with question-by-question worked explanations.
 - [x] End an in-progress exam on confirmed exit; browser confirmed cancellation, single saved result, stopped timer, accepted/cancelled reload and desktop/mobile warning.
 - [x] Teachers reset selected PRE subject/round in their school atomically; test student completed PRE1, teacher reset it, student reopened with no stale result; direct student reset denied. 14 tests pass.
 - [x] Automatic AI essay scores and feedback after submission; live signed-in submission produced 11/15, persisted after reload; 15 tests pass. Objective analytics remain separate from essay totals.
