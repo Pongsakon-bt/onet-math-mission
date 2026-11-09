@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Distinct PRE O-NET buttons; proposed paused elapsed time on leaving, resume saved answers, stop on submission and reset on a new round. Timer implementation awaits user's choice.
+- [x] Automatic AI essay scores and feedback after submission; live signed-in submission produced 11/15, persisted after reload; 15 tests pass. Objective analytics remain separate from essay totals.
 - [x] Teachers have full learning/exam access without milestones; verified all 8 subject banks, PRE2, yearly exam questions, development and a cached drill using a teacher session; 25 tests pass.
 - [x] School-only teacher learning links: 3-slot limit; signed-in teacher create/read verified, fourth slot and cross-school writes rejected; three button colors verified.
 - [x] Teacher weekly tutoring planner: all selected topics through shared exam deadline; signed-in create/save/reopen and ownership verified; desktop/mobile checked.

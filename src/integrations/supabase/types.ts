@@ -131,10 +131,30 @@ export type Database = {
         }
         Relationships: []
       }
+      essay_ai_service_state: {
+        Row: {
+          id: string
+          message: string
+          status: number
+        }
+        Insert: {
+          id: string
+          message: string
+          status: number
+        }
+        Update: {
+          id?: string
+          message?: string
+          status?: number
+        }
+        Relationships: []
+      }
       essay_answers: {
         Row: {
+          ai_error: string | null
           ai_feedback: string | null
           ai_score: number | null
+          ai_status: string | null
           answer: string
           attempt_id: string
           comment: string | null
@@ -149,8 +169,10 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          ai_error?: string | null
           ai_feedback?: string | null
           ai_score?: number | null
+          ai_status?: string | null
           answer?: string
           attempt_id: string
           comment?: string | null
@@ -165,8 +187,10 @@ export type Database = {
           user_id: string
         }
         Update: {
+          ai_error?: string | null
           ai_feedback?: string | null
           ai_score?: number | null
+          ai_status?: string | null
           answer?: string
           attempt_id?: string
           comment?: string | null

@@ -1,0 +1,3 @@
+ALTER TABLE public.essay_answers ADD COLUMN IF NOT EXISTS ai_status text, ADD COLUMN IF NOT EXISTS ai_error text;
+CREATE OR REPLACE FUNCTION public.essay_ai_reset() RETURNS trigger LANGUAGE plpgsql SET search_path = public AS $$ BEGIN NEW.ai_score := NULL; NEW.ai_feedback := NULL; NEW.ai_status := NULL; NEW.ai_error := NULL; RETURN NEW; END $$;
+COMMENT ON COLUMN public.essay_answers.ai_status IS 'Automatic grading status: grading, complete, failed, blocked; server-owned.';

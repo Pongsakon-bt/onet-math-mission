@@ -21,6 +21,8 @@ export type EssayAnswer = { qid: string; no: string; prompt: string; max_points:
 
 const KEY = "preonet-attempts";
 const STUDIED = "preonet-studied";
+const uploads = new Map<string, Promise<void>>();
+export async function waitForAttemptUpload(id: string) { await uploads.get(id); }
 
 export function loadAttempts(): Attempt[] {
   try { return JSON.parse(localStorage.getItem(KEY) ?? "[]") as Attempt[]; } catch { return []; }
@@ -36,12 +38,14 @@ export function saveAttempt(kind: AttemptKind, id: string, exam: Exam, answers: 
   const attempt: Attempt = { id, kind, level: exam.level, subject: exam.subject, label, at: Date.now(), items, ...extra };
   list.push(attempt);
   localStorage.setItem(KEY, JSON.stringify(list));
-  // Written answers go to the teacher for grading (only when signed in).
+  // Written answers are graded after the upload completes.
   const essays: EssayAnswer[] = exam.questions
-    .filter((q) => q.type === "essay" && String(answers[q.id] ?? "").trim())
-    .map((q) => ({ qid: q.id, no: String(q.no), prompt: q.prompt, max_points: q.points, answer: String(answers[q.id]).trim() }));
+    .filter((q) => q.type === "essay")
+    .map((q) => ({ qid: q.id, no: String(q.no), prompt: q.prompt, max_points: q.points, answer: String(answers[q.id] ?? "").trim() }));
   // Also store it in the student's account when signed in, so their teacher can see it.
-  void import("./session").then((m) => m.uploadAttempt(attempt, essays)).catch(() => {});
+  const upload = import("./session").then((m) => m.uploadAttempt(attempt, essays));
+  uploads.set(id, upload);
+  void upload.catch(() => {});
   return attempt;
 }
 
