@@ -6,7 +6,8 @@ import { Speak } from "./Speak";
 export function EnglishSolution({ question }: { question: Question }) {
   const solution = englishExplanation(question);
   const answer = question.type === "mcq" ? `ตัวเลือก ${question.answer}: ${question.choices[question.answer - 1]?.text ?? ""}`
-    : question.type === "multi" ? question.answers.map((n) => `ตัวเลือก ${n}: ${question.choices[n - 1]?.text ?? ""}`).join("\n") : null;
+    : question.type === "multi" ? question.answers.map((n) => `ตัวเลือก ${n}: ${question.choices[n - 1]?.text ?? ""}`).join("\n")
+    : question.type === "order" ? question.answer.map((n) => question.items[n - 1]).join(" → ") : null;
   const spokenAnswer = question.type === "mcq" ? question.choices[question.answer - 1]?.text : undefined;
   return <div className="space-y-5 text-sm leading-relaxed sm:text-base">
     <div><h3 className="mb-1 font-semibold text-primary">หลักคิด</h3><p><Rich text={solution.idea} /></p></div>
