@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { BarChart3 } from "lucide-react";
+import { BarChart3, BookOpen } from "lucide-react";
 import { AccountChip } from "@/components/AccountChip";
 import { BrandHomeLink } from "@/components/BrandHomeLink";
 import type { Level } from "@/data/catalog";
@@ -28,6 +28,10 @@ export function SiteNav({ level }: { level?: Level }) {
               <span className="hidden sm:inline">{t.full}</span>
             </Link>
           ))}
+          <a href="/downloads/cool-quiz-onet-manual.pdf" target="_blank" rel="noopener" title="คู่มือการใช้งาน (PDF)"
+            className="inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-semibold text-nav-muted transition-colors hover:bg-nav-hover hover:text-nav-text">
+            <BookOpen className="h-4 w-4" /><span>คู่มือ</span>
+          </a>
         </nav>
         <div className="flex min-w-0 items-center justify-end gap-2">
           {canShowDashboard(account) && <Link to="/dashboard" search={{ level: level ?? "p6", subject: "math" }} aria-label="แดชบอร์ดของฉัน"
