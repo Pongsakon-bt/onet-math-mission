@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Automatic AI essay scores and feedback after submission, with saved results and verification.
 - [x] Teachers have full learning/exam access without milestones; verified all 8 subject banks, PRE2, yearly exam questions, development and a cached drill using a teacher session; 25 tests pass.
 - [x] School-only teacher learning links: 3-slot limit; signed-in teacher create/read verified, fourth slot and cross-school writes rejected; three button colors verified.
 - [x] Teacher weekly tutoring planner: all selected topics through shared exam deadline; signed-in create/save/reopen and ownership verified; desktop/mobile checked.
