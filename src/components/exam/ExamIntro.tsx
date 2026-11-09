@@ -9,7 +9,7 @@ const TYPE_LABEL: Record<Question["type"], string> = {
   truefalse: "ถูก / ผิด หลายข้อย่อย",
   numeric: "เติมคำตอบเป็นตัวเลข",
   order: "เรียงลำดับ",
-  essay: "เขียนตอบ (ครูตรวจ)",
+  essay: "เขียนตอบ (AI ตรวจอัตโนมัติ)",
 };
 
 const r = (n: number) => Math.round(n * 100) / 100;

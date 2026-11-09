@@ -78,7 +78,7 @@ export function ExamRunner({ exam, storageKey, onStatus, mock, timeUp }: { exam:
             <div className="mb-2 flex items-center gap-2">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary font-display text-primary-foreground">{q.no}</span>
               <p className="min-w-0 truncate text-xs text-muted-foreground">{q.topic} · {q.points} คะแนน</p>
-              {submitted && (q.type === "essay" ? <span className="ml-auto shrink-0 rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold">รอครูตรวจ</span> : <Verdict ok={isCorrect(q, answers[q.id])} />)}
+              {submitted && (q.type === "essay" ? <span className="ml-auto shrink-0 rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold">ดูคะแนน AI ในผลสอบ</span> : <Verdict ok={isCorrect(q, answers[q.id])} />)}
             </div>
             {q.passage && (
               <div className="mb-3 whitespace-pre-line rounded-xl border border-border bg-secondary/50 p-3 text-sm leading-relaxed sm:text-base">
@@ -94,7 +94,7 @@ export function ExamRunner({ exam, storageKey, onStatus, mock, timeUp }: { exam:
           <section className="flex min-w-0 shrink-0 flex-col gap-3 md:min-h-0 landscape:min-h-0 md:overflow-y-auto landscape:overflow-y-auto md:border-l md:pl-4 landscape:border-l landscape:pl-4 border-border">
             {q.promptAfter && <p className="font-semibold leading-relaxed sm:text-lg"><Rich text={q.promptAfter} /></p>}
             <p className="text-xs font-medium text-muted-foreground">
-              {q.type === "order" ? "แตะเรียงลำดับทีละชิ้น" : q.type === "essay" ? "พิมพ์คำตอบ (ครูเป็นผู้ตรวจ)" : q.type === "mcq" ? "แตะเลือก 1 คำตอบ" : q.type === "multi" ? "เลือกได้มากกว่า 1 คำตอบ" : q.type === "numeric" ? "กดตัวเลขคำตอบ" : "ตอบ ใช่ / ไม่ใช่ ทุกข้อย่อย"}
+              {q.type === "order" ? "แตะเรียงลำดับทีละชิ้น" : q.type === "essay" ? "พิมพ์คำตอบ (AI ตรวจหลังส่ง)" : q.type === "mcq" ? "แตะเลือก 1 คำตอบ" : q.type === "multi" ? "เลือกได้มากกว่า 1 คำตอบ" : q.type === "numeric" ? "กดตัวเลขคำตอบ" : "ตอบ ใช่ / ไม่ใช่ ทุกข้อย่อย"}
             </p>
             {q.type === "mcq" && <McqInput q={q} value={answers[q.id] as number | undefined} onChange={setAns} submitted={submitted} />}
             {q.type === "order" && <OrderInput q={q} value={(answers[q.id] as number[]) ?? []} onChange={setAns} submitted={submitted} />}

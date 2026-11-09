@@ -8,6 +8,7 @@ import { strandsFor } from "@/data/strands";
 import { baseTopic } from "@/data/analysis";
 import { loadAttempts, levelOf, type Attempt } from "@/lib/progress";
 import { cn } from "@/lib/utils";
+import { EssayResults } from "@/components/EssayResults";
 
 const LEVEL_NAMES = { p6: "ป.6", m3: "ม.3" } as const;
 const KIND = { diagnostic: "วัดความรู้พื้นฐาน", practice: "ฝึกทำ", retest: "ทดสอบหลังเรียน", full: "ข้อสอบเต็มชุด", drill: "ข้อสอบย่อย", pre1: "PRE O-NET ครั้งที่ 1", pre2: "PRE O-NET ครั้งที่ 2" } as const;
@@ -73,15 +74,17 @@ function ResultPage() {
             <p className="text-sm text-muted-foreground">{KIND[a.kind]} · {new Date(a.at).toLocaleString("th-TH")}</p>
             <h1 className="font-display text-2xl sm:text-3xl">{a.label}</h1>
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Stat icon={<Trophy className="h-5 w-5" />} label="คะแนน" value={`${+stats.pts.toFixed(2)} / ${+stats.max.toFixed(2)}`} />
+              <Stat icon={<Trophy className="h-5 w-5" />} label="คะแนนปรนัย" value={`${+stats.pts.toFixed(2)} / ${+stats.max.toFixed(2)}`} />
               <Stat icon={<CheckCircle2 className="h-5 w-5" />} label="ตอบถูก" value={`${stats.ok} / ${stats.n} ข้อ`} />
               <Stat icon={<BarChart3 className="h-5 w-5" />} label="ร้อยละ" value={`${stats.pct}% (${levelOf(stats.pct)})`} />
               <Stat icon={<Clock className="h-5 w-5" />} label="เวลาที่ใช้" value={mins ?? "–"} />
             </div>
           </section>
 
+          <EssayResults attemptId={id} objectiveScore={stats.pts} objectiveMax={stats.max} />
+
           <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
-            <h2 className="font-display text-xl">ผลแยกตามสาระ</h2>
+            <h2 className="font-display text-xl">ผลแยกตามสาระ (ปรนัย)</h2>
             <p className="text-sm text-muted-foreground">เรียงจากสาระที่ต้องปรับปรุงมากที่สุด แตะชื่อสาระเพื่อไปเรียน</p>
             <div className="mt-3 space-y-4">
               {stats.strands.map((s) => (

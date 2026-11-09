@@ -77,12 +77,14 @@ const toRow = (uid: string, a: Attempt) => ({
 export async function uploadAttempt(a: Attempt, essays: EssayAnswer[] = []) {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return;
-  await supabase.from("attempts").upsert(toRow(session.user.id, a));
+  const { error: attemptError } = await supabase.from("attempts").upsert(toRow(session.user.id, a));
+  if (attemptError) throw new Error("บันทึกผลสอบไม่สำเร็จ กรุณาตรวจการเชื่อมต่อ");
   if (essays.length) {
-    await supabase.from("essay_answers").upsert(
+    const { error } = await supabase.from("essay_answers").upsert(
       essays.map((e) => ({ ...e, attempt_id: a.id, user_id: session.user.id })),
       { onConflict: "attempt_id,qid", ignoreDuplicates: true },
     );
+    if (error) throw new Error("บันทึกคำตอบอัตนัยไม่สำเร็จ กรุณาตรวจการเชื่อมต่อ");
   }
 }
 

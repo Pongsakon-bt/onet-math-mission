@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Propose distinct PRE O-NET buttons and timer behavior for leaving, resuming and submitting early.
 - [ ] Automatic AI essay scores and feedback after submission, with saved results and verification.
 - [x] Teachers have full learning/exam access without milestones; verified all 8 subject banks, PRE2, yearly exam questions, development and a cached drill using a teacher session; 25 tests pass.
 - [x] School-only teacher learning links: 3-slot limit; signed-in teacher create/read verified, fourth slot and cross-school writes rejected; three button colors verified.

@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { syncMyAttempts, useAccount } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
 import { hasFullContentAccess } from "@/lib/access";
+import { effectiveEssayScore } from "@/lib/essay-grade";
 
 const LEVELS: Level[] = ["p6", "m3"];
 const LEVEL_NAMES: Record<Level, string> = { p6: "ป.6", m3: "ม.3" };
@@ -52,12 +53,12 @@ function Dashboard() {
   const [all, setAll] = useState<Attempt[] | null>(null);
   const [studied, setStudied] = useState<string[]>([]);
   const [synced, setSynced] = useState(false);
-  const [essays, setEssays] = useState<{ attempt_id: string; qid: string; no: string; prompt: string; max_points: number; score: number | null; comment: string | null }[]>([]);
+  const [essays, setEssays] = useState<{ attempt_id: string; qid: string; no: string; prompt: string; max_points: number; score: number | null; comment: string | null; ai_score: number | null; ai_feedback: string | null }[]>([]);
   useEffect(() => {
     setAll(loadAttempts()); setStudied(loadStudied());
     // Signed in: show results from every device, plus teacher-graded writing.
     void syncMyAttempts().then((l) => { if (l) { setAll(l); setSynced(true); } });
-    void supabase.from("essay_answers").select("attempt_id, qid, no, prompt, max_points, score, comment").order("created_at", { ascending: false }).limit(50)
+    void supabase.from("essay_answers").select("attempt_id, qid, no, prompt, max_points, score, comment, ai_score, ai_feedback").order("created_at", { ascending: false }).limit(50)
       .then(({ data }) => setEssays(data ?? []));
   }, []);
 
@@ -192,17 +193,19 @@ function Dashboard() {
 
           {essays.length > 0 && (
             <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
-              <h2 className="font-display text-xl">ข้อเขียนที่ส่งให้ครูตรวจ</h2>
+              <h2 className="font-display text-xl">ผลตรวจอัตนัย</h2>
               <div className="mt-2 divide-y divide-border text-sm">
                 {essays.map((e) => (
                   <div key={e.attempt_id + e.qid} className="py-2">
                     <div className="flex items-center gap-3">
                       <span className="min-w-0 flex-1 truncate">ข้อ {e.no} · {e.prompt}</span>
                       <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold", e.score === null ? "bg-secondary" : "bg-primary text-primary-foreground")}>
-                        {e.score === null ? "รอครูตรวจ" : `${e.score}/${e.max_points} คะแนน`}
+                        {effectiveEssayScore(e) === null ? "ยังไม่ได้ตรวจ" : `${effectiveEssayScore(e)}/${e.max_points} คะแนน · ${e.score !== null ? "ครู" : "AI"}`}
                       </span>
                     </div>
                     {e.comment && <p className="mt-1 text-muted-foreground">ครู: {e.comment}</p>}
+                    {e.ai_feedback && <p className="mt-1 text-muted-foreground">AI: {e.ai_feedback}</p>}
+                    {effectiveEssayScore(e) === null && <Button size="sm" variant="outline" asChild><Link to="/result/$id" params={{ id: e.attempt_id }}>ดูผลและตรวจคำตอบ</Link></Button>}
                   </div>
                 ))}
               </div>
