@@ -131,6 +131,24 @@ export type Database = {
         }
         Relationships: []
       }
+      essay_ai_service_state: {
+        Row: {
+          id: string
+          message: string
+          status: number
+        }
+        Insert: {
+          id: string
+          message: string
+          status: number
+        }
+        Update: {
+          id?: string
+          message?: string
+          status?: number
+        }
+        Relationships: []
+      }
       essay_answers: {
         Row: {
           ai_error: string | null
