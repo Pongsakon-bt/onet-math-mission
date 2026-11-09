@@ -20,9 +20,10 @@ describe("math study after submission", () => {
     ] };
     expect(mathStudyQuestions(attempt).map((row) => [row.attemptNo, row.year, row.question.no, row.correct])).toEqual([[1, 2567, 1, true], [2, 2568, 2, false]]);
   });
-  it("flags an incomplete image calculation instead of inventing dimensions", () => {
+  it("uses the pictured dimensions to explain the concrete volume without changing its answer", () => {
     const question = catalog["p6-math-2567"]?.questions.find((q) => q.no === 8);
     if (!question) throw new Error("Missing canonical question");
-    expect(mathExplanation(question).incomplete).toBe(true);
+    expect(mathExplanation(question).incomplete).toBe(false);
+    expect(mathExplanation(question).steps).toContain("รวมคอนกรีต = 6.25 + 2.25 = 8.50 ลูกบาศก์เมตร ตรงกับตัวเลือก 2");
   });
 });
