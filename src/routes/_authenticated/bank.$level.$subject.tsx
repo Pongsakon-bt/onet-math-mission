@@ -9,6 +9,7 @@ import { attemptPct, PRE_SIZE, preRound1 } from "@/lib/skill";
 import { cn } from "@/lib/utils";
 import { useAccount } from "@/lib/session";
 import { hasFullContentAccess } from "@/lib/access";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/bank/$level/$subject")({
   loader: ({ params }) => {
@@ -80,14 +81,18 @@ function BankPage() {
               </span>
             ))}
           </div>
-          <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold">
-            <Link to="/analysis/$level/$subject" params={{ level, subject }} className="inline-flex items-center gap-2 hover:underline">
-              <BarChart3 className="h-4 w-4" /> ดูว่าข้อสอบแต่ละปีออกเรื่องอะไร
-            </Link>
-            {unlocked && (
-              <Link to="/develop/$level/$subject" params={{ level, subject }} className="inline-flex items-center gap-2 text-primary hover:underline">
-                <Target className="h-4 w-4" /> วิเคราะห์และพัฒนา
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <Button variant="outline" className="h-auto min-h-12 justify-start whitespace-normal py-3 text-left" asChild>
+              <Link to="/analysis/$level/$subject" params={{ level, subject }}>
+                <BarChart3 className="h-5 w-5 shrink-0" /> ดูหัวข้อข้อสอบรายปี
               </Link>
+            </Button>
+            {unlocked && (
+              <Button className="h-auto min-h-12 justify-start whitespace-normal py-3 text-left" asChild>
+                <Link to="/develop/$level/$subject" params={{ level, subject }}>
+                  <Target className="h-5 w-5 shrink-0" /> วิเคราะห์และพัฒนา
+                </Link>
+              </Button>
             )}
           </div>
         </section>
