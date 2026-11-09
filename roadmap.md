@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Thai post-exam study: both levels/all available years, original passages/options/keys/rubrics, shared detailed solution and result question picker; verify live review.
 - [x] Annual sets: device-only practice results, shared confirmed/cancelled exit warning, fresh timer per round, submission and reloaded desktop/mobile review verified signed in; analytics unchanged, 9 focused tests pass.
 - [x] Post-submission math study: ป.6/ม.3, 2565–2568, 140 canonical questions, shared principles/steps/cautions and wrong-answer filter; annual submission/reload/mobile verified. Concrete-image solution expanded from verified dimensions.
 - [x] End an in-progress exam on confirmed exit; browser confirmed cancellation, single saved result, stopped timer, accepted/cancelled reload and desktop/mobile warning.
