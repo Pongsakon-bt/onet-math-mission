@@ -1,5 +1,6 @@
 # Roadmap
 - [ ] End an in-progress exam on confirmed exit, preserve entered answers, stop the timer and verify navigation/refresh behavior.
+- [ ] Allow teachers to reset a student's PRE exam only within their own school; verify reopening on the student's device.
 - [x] Automatic AI essay scores and feedback after submission; live signed-in submission produced 11/15, persisted after reload; 15 tests pass. Objective analytics remain separate from essay totals.
 - [x] Teachers have full learning/exam access without milestones; verified all 8 subject banks, PRE2, yearly exam questions, development and a cached drill using a teacher session; 25 tests pass.
 - [x] School-only teacher learning links: 3-slot limit; signed-in teacher create/read verified, fourth slot and cross-school writes rejected; three button colors verified.
