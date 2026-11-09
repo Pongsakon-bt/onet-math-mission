@@ -57,7 +57,7 @@ export function ExamRunner({ exam, storageKey, onStatus, mock, timeUp }: { exam:
   const result = useMemo(() => scoreExam(exam, answers), [exam, answers]);
   const answeredCount = qs.filter((x) => isAnswered(x, answers[x.id])).length;
   const left = qs.length - answeredCount;
-  const setAns = (v: unknown) => !submitted && setAnswers((a) => ({ ...a, [q.id]: v }));
+  const setAns = (v: unknown) => { if (!submitted && q) setAnswers((a) => ({ ...a, [q.id]: v })); };
 
   const nextUnanswered = () => {
     for (let k = 1; k <= qs.length; k++) {

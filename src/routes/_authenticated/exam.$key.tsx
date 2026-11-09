@@ -91,7 +91,7 @@ function ExamPage() {
     setNow(Date.now());
     setStarted(true);
   };
-  const onStatus = (submitted: boolean, answers: Record<string, unknown>, reason?: "exit") => {
+  const onStatus = (submitted: boolean, answers: Record<string, unknown>, reason?: "exit"): void | Promise<void> => {
     if (submitted && time && !time.end) {
       save({ ...time, end: Date.now() });
       const id = `full-${key}-${time.start}`;

@@ -53,7 +53,7 @@ function DrillPage() {
   const exam: Exam | null = useMemo(() => items && ({ level, subject, year: 0, title: `ข้อสอบย่อย: ${topic}`, code: "ฝึก", examDate: "", minutes: 40, questions: items }), [items, level, subject, topic]);
   const sid = `drill-${level}-${subject}-${idx}`;
 
-  const onStatus = (sub: boolean, answers: Record<string, unknown>, reason?: "exit") => {
+  const onStatus = (sub: boolean, answers: Record<string, unknown>, reason?: "exit"): void | Promise<void> => {
     if (!sub || !exam || result) return;
     const attemptKey = `drill-attempt-${sid}-${round}`;
     const previous = localStorage.getItem(attemptKey);

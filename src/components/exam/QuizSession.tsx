@@ -61,7 +61,7 @@ export function QuizSession({ sid, kind, level, subject, title, perStrand = 4, s
   if (!state || !exam) return <div className="flex flex-1 items-center justify-center text-muted-foreground">กำลังสุ่มข้อสอบ...</div>;
   if (!exam.questions.length) return <div className="flex flex-1 items-center justify-center p-6 text-center text-muted-foreground">ยังไม่มีข้อสอบในเรื่องนี้</div>;
 
-  const save = (answers: Record<string, unknown>, exiting = false) => {
+  const save = (answers: Record<string, unknown>, exiting = false): void | Promise<void> => {
       const id = `${sid}-${state.round}-${Date.now()}`;
       saveAttempt(kind, id, exam, answers, title, { back: window.location.pathname + window.location.search, ...(state.start ? { ms: Date.now() - state.start } : {}) });
       const s = { ...state, saved: true, end: Date.now() };
@@ -70,7 +70,7 @@ export function QuizSession({ sid, kind, level, subject, title, perStrand = 4, s
       if (exiting) return waitForAttemptUpload(id).catch(() => {});
       void navigate({ to: "/result/$id", params: { id } });
   };
-  const onStatus = (sub: boolean, answers: Record<string, unknown>, reason?: "exit") => {
+  const onStatus = (sub: boolean, answers: Record<string, unknown>, reason?: "exit"): void | Promise<void> => {
     setSubmitted(sub);
     if (sub && reason === "exit" && !state.saved) return save(answers, true);
     if (sub && askSave) { setPending(answers); return; }
