@@ -55,7 +55,7 @@ export const Route = createFileRoute("/_authenticated/exam/$key")({
 function ExamPage() {
   const account = useAccount();
   const { key } = Route.useLoaderData();
-  const exam = catalog[key];
+  const exam = requireExam(key);
   const sKey = `exam-time-${key}`;
   const [time, setTime] = useState<PracticeTime | null>(null);
   const [reviewable, setReviewable] = useState(false);
@@ -140,4 +140,10 @@ function ExamPage() {
       )}
     </div>
   );
+}
+
+function requireExam(key: string) {
+  const exam = catalog[key];
+  if (!exam) throw notFound();
+  return exam;
 }
