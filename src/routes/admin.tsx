@@ -12,6 +12,8 @@ import { adminMoveSchool } from "@/lib/classes.functions";
 import { adminViewAs, adminDeleteUser, adminGradeEssay, adminOverview, adminResetPassword, amIAdmin } from "@/lib/admin.functions";
 import { SUBJECT_NAMES } from "@/data/catalog";
 import type { Subject } from "@/data/exam-types";
+import { ThailandMap } from "@/components/admin/ThailandMap";
+import { REGIONS, regionOf } from "@/data/thai-provinces";
 
 export const Route = createFileRoute("/admin")({
   ssr: false,
@@ -27,7 +29,7 @@ export const Route = createFileRoute("/admin")({
   component: AdminPage,
 });
 
-type Tab = "schools" | "users" | "essays";
+type Tab = "overview" | "schools" | "users" | "essays";
 
 function AdminPage() {
   const navigate = useNavigate();
@@ -39,7 +41,7 @@ function AdminPage() {
     return data.session ? check() : false;
   } });
   const q = useQuery({ queryKey: ["admin-overview"], queryFn: () => load(), enabled: auth.data === true });
-  const [tab, setTab] = useState<Tab>("schools");
+  const [tab, setTab] = useState<Tab>("overview");
   const [school, setSchool] = useState<string>("");
   const [search, setSearch] = useState("");
 
@@ -58,6 +60,7 @@ function AdminPage() {
   const d = q.data;
   return (
     <PageShell title="ผู้ดูแลระบบ">
+      <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-6xl space-y-5 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4">
           <div className="flex items-center gap-2 font-display text-2xl"><ShieldCheck className="h-6 w-6 text-primary" />ผู้ดูแลระบบ</div>
@@ -68,6 +71,7 @@ function AdminPage() {
           <AdminBody d={d} tab={tab} setTab={setTab} school={school} setSchool={setSchool} search={search} setSearch={setSearch}
             refresh={() => qc.invalidateQueries({ queryKey: ["admin-overview"] })} />
         )}
+      </div>
       </div>
     </PageShell>
   );
@@ -137,6 +141,25 @@ function AdminBody({ d, tab, setTab, school, setSchool, search, setSearch, refre
     };
   }).sort((a, b) => b.students - a.students);
 
+  const [province, setProvince] = useState("");
+  const provinceStats = useMemo(() => {
+    const m = new Map<string, { province: string; schools: number; students: number; sum: number; n: number }>();
+    for (const s of schoolRows) {
+      const k = s.province ?? "ไม่ระบุ";
+      const v = m.get(k) ?? { province: k, schools: 0, students: 0, sum: 0, n: 0 };
+      v.schools++; v.students += s.students; v.sum += (s.avg ?? 0) * s.attempts; v.n += s.attempts; m.set(k, v);
+    }
+    return [...m.values()].map((v) => ({ province: v.province, schools: v.schools, students: v.students, avg: v.n ? Math.round(v.sum / v.n) : null }))
+      .sort((a, b) => b.students - a.students || b.schools - a.schools);
+  }, [schoolRows]);
+  const regionStats = REGIONS.map((rg) => {
+    const ps = provinceStats.filter((p) => regionOf(p.province) === rg);
+    const n = schoolRows.filter((s) => regionOf(s.province) === rg).reduce((t, s) => t + s.attempts, 0);
+    const sum = schoolRows.filter((s) => regionOf(s.province) === rg).reduce((t, s) => t + (s.avg ?? 0) * s.attempts, 0);
+    return { region: rg, provinces: ps.length, schools: ps.reduce((t, p) => t + p.schools, 0), students: ps.reduce((t, p) => t + p.students, 0), avg: n ? Math.round(sum / n) : null };
+  });
+  const shownSchools = province ? schoolRows.filter((s) => (s.province ?? "ไม่ระบุ") === province) : schoolRows;
+
   const users = d.profiles.filter((p) => (!school || p.school_code === school)
     && (!search || `${p.first_name} ${p.last_name}`.toLowerCase().includes(search.toLowerCase())));
   const essays = d.essays.filter((e) => !school || nameOf.get(e.user_id)?.school_code === school);
@@ -152,9 +175,9 @@ function AdminBody({ d, tab, setTab, school, setSchool, search, setSearch, refre
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {(["schools", "users", "essays"] as Tab[]).map((t) => (
+        {(["overview", "schools", "users", "essays"] as Tab[]).map((t) => (
           <Button key={t} size="sm" variant={tab === t ? "default" : "outline"} onClick={() => setTab(t)}>
-            {t === "schools" ? "โรงเรียน" : t === "users" ? "ผู้ใช้" : `ข้อเขียน (${pending})`}
+            {t === "overview" ? "แดชบอร์ดสรุป" : t === "schools" ? "โรงเรียน" : t === "users" ? "ผู้ใช้" : `ข้อเขียน (${pending})`}
           </Button>
         ))}
         {school && (
@@ -165,6 +188,59 @@ function AdminBody({ d, tab, setTab, school, setSchool, search, setSearch, refre
         )}
       </div>
 
+      {tab === "overview" && (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <p className="mb-2 font-semibold">แผนที่โรงเรียนที่ใช้งานรายจังหวัด</p>
+            <ThailandMap stats={provinceStats} selected={province} onSelect={setProvince} />
+          </div>
+          <div className="min-w-0 space-y-4">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {regionStats.map((r) => (
+                <div key={r.region} className="rounded-2xl border border-border bg-card p-3">
+                  <p className="text-xs text-muted-foreground">ภาค{r.region}</p>
+                  <p className="font-display text-2xl">{r.schools} <span className="text-sm font-normal text-muted-foreground">โรงเรียน</span></p>
+                  <p className="text-xs text-muted-foreground">{r.provinces} จังหวัด · {r.students} นักเรียน · เฉลี่ย {r.avg == null ? "-" : `${r.avg}%`}</p>
+                </div>
+              ))}
+            </div>
+            <div className="rounded-2xl border border-border bg-card">
+              <div className="flex items-center justify-between gap-2 border-b border-border p-3">
+                <p className="font-semibold">รายจังหวัด ({provinceStats.length})</p>
+                {province && <button className="text-sm underline" onClick={() => setProvince("")}>ล้างจังหวัด {province}</button>}
+              </div>
+              <div className="max-h-80 overflow-y-auto">
+                <table className="w-full text-sm">
+                  <thead className="sticky top-0 bg-secondary text-left"><tr><th className="p-2">จังหวัด</th><th className="p-2">ภาค</th><th className="p-2 text-right">โรงเรียน</th><th className="p-2 text-right">นักเรียน</th><th className="p-2 text-right">เฉลี่ย</th></tr></thead>
+                  <tbody>
+                    {provinceStats.map((p) => (
+                      <tr key={p.province} onClick={() => setProvince(p.province === province ? "" : p.province)}
+                        className={`cursor-pointer border-t border-border hover:bg-secondary/60 ${p.province === province ? "bg-primary/10" : ""}`}>
+                        <td className="p-2">{p.province}</td><td className="p-2 text-muted-foreground">{regionOf(p.province) ?? "-"}</td>
+                        <td className="p-2 text-right">{p.schools}</td><td className="p-2 text-right">{p.students}</td><td className="p-2 text-right">{p.avg == null ? "-" : `${p.avg}%`}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            {province && (
+              <div className="rounded-2xl border border-border bg-card p-3">
+                <p className="mb-2 font-semibold">โรงเรียนใน{province}</p>
+                <ul className="space-y-1 text-sm">
+                  {shownSchools.map((s) => (
+                    <li key={s.code} className="flex items-center justify-between gap-2">
+                      <span className="min-w-0 truncate">{s.name} <span className="text-xs text-muted-foreground">{s.amphoe ?? ""}</span></span>
+                      <span className="shrink-0 text-muted-foreground">{s.teachers} ครู · {s.students} นักเรียน · {s.avg == null ? "-" : `${s.avg}%`}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {tab === "schools" && (
         <div className="overflow-x-auto rounded-2xl border border-border bg-card">
           <table className="w-full text-sm">
@@ -173,7 +249,7 @@ function AdminBody({ d, tab, setTab, school, setSchool, search, setSearch, refre
               <th className="p-3 text-right">นักเรียน</th><th className="p-3 text-right">ทำข้อสอบ</th><th className="p-3 text-right">เฉลี่ย</th><th />
             </tr></thead>
             <tbody>
-              {schoolRows.map((s) => (
+              {shownSchools.map((s) => (
                 <tr key={s.code} className="border-t border-border">
                   <td className="p-3"><div className="font-semibold">{s.name}</div><div className="text-xs text-muted-foreground">{s.code}</div></td>
                   <td className="p-3">{s.province ?? "-"}</td>
