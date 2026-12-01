@@ -109,7 +109,7 @@ export function QuizSession({ sid, kind, level, subject, title, perStrand = 4, s
         </div>
       )}
       {!submitted && !state.saved && state.start && <Elapsed start={state.start} />}
-      <ExamRunner key={state.round} exam={exam} storageKey={`${sid}-${state.round}`} onStatus={onStatus} />
+      <ExamRunner key={state.round} exam={exam} storageKey={`${sid}-${state.round}`} onStatus={onStatus} mock={kind === "pre1" || kind === "pre2"} />
     </>
   );
 }
