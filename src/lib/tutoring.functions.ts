@@ -15,7 +15,7 @@ export const saveTutoringPlan = createServerFn({ method: "POST" })
     const topics = data.config.subjects.flatMap(subject => analyzeSubject(level, subject).topics.map(t => ({ topic: t.topic, strand: t.strand, subject })));
     const schedule = buildTutoringPlan(data.config, topics);
     const row = { school_code: school, teacher_id: context.userId, title: data.config.title, grade: data.config.grade,
-      config: data.config as unknown as Json, schedule: schedule as unknown as Json, updated_at: new Date().toISOString() };
+      config: data.config as unknown as NonNullable<Json>, schedule: schedule as unknown as NonNullable<Json>, updated_at: new Date().toISOString() };
     const query = data.id
       ? context.supabase.from("tutoring_plans").update(row).eq("id", data.id).eq("teacher_id", context.userId)
       : context.supabase.from("tutoring_plans").insert(row);
