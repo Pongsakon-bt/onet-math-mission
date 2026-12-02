@@ -130,7 +130,7 @@ function AdminBody({ d, tab, setTab, school, setSchool, search, setSearch, refre
 
   const schoolRows = d.schools.map((s) => {
     const ps = d.profiles.filter((p) => p.school_code === s.code);
-    const ids = new Set(ps.map((p) => p.id));
+    const ids = new Set(ps.filter((p) => roleOf.get(p.id) === "student").map((p) => p.id));
     const at = d.attempts.filter((a) => ids.has(a.user_id) && a.pct != null);
     return {
       ...s,
@@ -170,7 +170,7 @@ function AdminBody({ d, tab, setTab, school, setSchool, search, setSearch, refre
         <Kpi label="โรงเรียนที่ใช้งาน" value={d.schools.length} />
         <Kpi label="ครู" value={d.roles.filter((r) => r.role === "teacher").length} />
         <Kpi label="นักเรียน" value={d.roles.filter((r) => r.role === "student").length} />
-        <Kpi label="ครั้งที่ทำข้อสอบ" value={d.attempts.length} />
+        <Kpi label="ครั้งที่ทำข้อสอบ" value={d.attempts.filter((a) => roleOf.get(a.user_id) === "student").length} />
         <Kpi label="ข้อเขียนรอตรวจ" value={pending} />
       </div>
 

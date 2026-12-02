@@ -11,7 +11,8 @@ export const getSchoolStrandAverage = createServerFn({ method: "POST" })
     if (!school) return { strands: {}, students: 0 };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: people } = await supabaseAdmin.from("profiles").select("id").eq("school_code", school).eq("active", true).limit(2000);
-    const ids = (people ?? []).map((p) => p.id);
+    const { data: studentRoles } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "student").in("user_id", (people ?? []).map((p) => p.id));
+    const ids = (studentRoles ?? []).map((r) => r.user_id); // students only: teacher/admin attempts never count
     if (!ids.length) return { strands: {}, students: 0 };
     const { data: rows } = await supabaseAdmin.from("attempts").select("user_id, items").in("user_id", ids)
       .eq("level", data.level).eq("subject", data.subject).in("kind", ["pre1", "pre2", "full", "diagnostic", "retest"]).limit(5000);
@@ -91,7 +92,8 @@ export const getSchoolSubjectAverage = createServerFn({ method: "POST" })
     if (!school) return { subjects: {}, students: 0 };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: people } = await supabaseAdmin.from("profiles").select("id").eq("school_code", school).eq("active", true).limit(2000);
-    const ids = (people ?? []).map((p) => p.id);
+    const { data: studentRoles } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "student").in("user_id", (people ?? []).map((p) => p.id));
+    const ids = (studentRoles ?? []).map((r) => r.user_id); // students only: teacher/admin attempts never count
     if (!ids.length) return { subjects: {}, students: 0 };
     const { data: rows } = await supabaseAdmin.from("attempts").select("user_id, subject, items").in("user_id", ids)
       .eq("level", data.level).in("kind", ["pre1", "pre2", "full", "diagnostic", "retest"]).limit(5000);
