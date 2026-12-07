@@ -29,7 +29,7 @@ export function AnnualResults({ attempts, level, subject, teacher = false }: { a
               <PolarGrid /><PolarAngleAxis dataKey="subject" tick={{ fontSize: 11 }} />
               <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
               <ChartTooltip content={<ChartTooltipContent />} />
-              {ANNUAL_YEARS.map((y) => <Radar key={y} name={`ปี ${y}`} dataKey={`y${y}`} stroke={`var(--color-y${y})`} fill={`var(--color-y${y})`} fillOpacity={0.08} connectNulls={false} />)}
+              {ANNUAL_YEARS.map((y) => <Radar key={y} name={`ปี ${y}`} dataKey={`y${y}`} stroke={`var(--color-y${y})`} fill={`var(--color-y${y})`} fillOpacity={0.08} connectNulls={false} dot />)}
             </RadarChart>
           </ChartContainer>
           <p className="text-center text-xs text-muted-foreground">คะแนนปรนัยเฉลี่ยทุกครั้ง แยกปีการศึกษา · อัตนัยแสดงแยกในผลสอบ</p>
@@ -49,12 +49,12 @@ export function AnnualResults({ attempts, level, subject, teacher = false }: { a
         </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        {ANNUAL_YEARS.map((y) => {
+        {ANNUAL_YEARS.map((y, index) => {
           const rounds = annualRounds(all, level, subject, y);
           const stats = annualSummary(rounds);
           return <details key={y} className="min-w-0 rounded-lg border border-border p-3">
             <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 text-sm">
-              <svg className="size-3 shrink-0" aria-hidden><circle cx="6" cy="6" r="5" fill={`var(--color-y${y})`} /></svg>
+              <svg className="size-3 shrink-0" aria-hidden><circle cx="6" cy="6" r="5" fill={colors[index]} /></svg>
               <b>ปี {y}</b><span>{rounds.length} ครั้ง</span><span className="ml-auto font-semibold">เฉลี่ย {stats.average ?? "–"}{stats.average !== null && "%"}</span>
             </summary>
             {!rounds.length && <p className="mt-3 text-sm text-muted-foreground">ยังไม่มีผลสอบ {SUBJECT_NAMES[subject]} ปีนี้</p>}
