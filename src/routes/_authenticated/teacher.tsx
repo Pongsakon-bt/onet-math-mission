@@ -5,7 +5,7 @@ import { printReport } from "@/lib/print-report";
 import { Button } from "@/components/ui/button";
 import { PageShell } from "@/components/PageShell";
 import { supabase } from "@/integrations/supabase/client";
-import { useAccount } from "@/lib/session";
+import { useAccount, fromRow } from "@/lib/session";
 import { resetStudentPassword } from "@/lib/accounts.functions";
 import { teacherUpdateStudent } from "@/lib/classes.functions";
 import { SchoolPeople, type TPerson } from "@/components/teacher/ClassTools";
@@ -14,10 +14,11 @@ import { MIN_PASSWORD } from "@/lib/account-id";
 import { SUBJECT_NAMES, type Level } from "@/data/catalog";
 import type { Subject } from "@/data/exam-types";
 import { strandsFor } from "@/data/strands";
-import { levelOf } from "@/lib/progress";
+import { levelOf, type Attempt } from "@/lib/progress";
 import { cn } from "@/lib/utils";
 import { TutoringPlanner } from "@/components/teacher/TutoringPlanner";
 import { LearningLinks } from "@/components/LearningLinks";
+import { AnnualResults } from "@/components/AnnualResults";
 
 export const Route = createFileRoute("/_authenticated/teacher")({
   head: () => {
@@ -32,8 +33,8 @@ export const Route = createFileRoute("/_authenticated/teacher")({
   component: TeacherPage,
 });
 
-type Item = { strand: string; correct: boolean; points: number };
-type Row = { user_id: string; kind: string; level: string; subject: string; label: string; at: string; items: Item[] };
+type Item = Attempt["items"][number];
+type Row = { id: string; ms: number | null; user_id: string; kind: string; level: string; subject: string; label: string; at: string; items: Item[] };
 type Student = { id: string; first: string; last: string; created: string; grade: string | null; room: string | null; active: boolean };
 const LEVELS: Level[] = ["p6", "m3"];
 const LEVEL_NAMES: Record<Level, string> = { p6: "ป.6", m3: "ม.3" };
@@ -60,7 +61,7 @@ function TeacherPage() {
       const [{ data: profs }, { data: roles }, { data: att }] = await Promise.all([
         supabase.from("profiles").select("id, first_name, last_name, created_at, grade, room, active").eq("school_code", acc.school),
         supabase.from("user_roles").select("user_id, role").eq("role", "student"),
-        supabase.from("attempts").select("user_id, kind, level, subject, label, at, items").order("at", { ascending: true }).limit(5000),
+        supabase.from("attempts").select("id, ms, user_id, kind, level, subject, label, at, items").order("at", { ascending: true }).limit(5000),
       ]);
       const sids = new Set((roles ?? []).map((r) => r.user_id));
       setStudents((profs ?? []).filter((p) => sids.has(p.id)).map((p) => ({ id: p.id, first: p.first_name, last: p.last_name, created: p.created_at, grade: p.grade, room: p.room, active: p.active })));
@@ -178,6 +179,7 @@ function TeacherPage() {
             {rooms.map((r) => <Pill key={r} on={r === room} onClick={() => setRoom(r)}>{r}</Pill>)}
           </div>
 
+          <AnnualResults attempts={rows.filter((r) => room === "all" || view.per.some((s) => s.id === r.user_id)).map(fromRow)} level={level} subject={subject} teacher />
           <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
             <h2 className="font-display text-xl">ภาพรวมโรงเรียนรายสาระ</h2>
             <p className="text-sm text-muted-foreground">ร้อยละตอบถูกจากทุกครั้งที่นักเรียนทำ (วัดพื้นฐาน ฝึก สอบซ้ำ ข้อสอบเต็มชุด)</p>

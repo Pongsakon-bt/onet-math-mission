@@ -84,7 +84,7 @@ export function ExamIntro({ exam, onStart, resumable, resumeMock, practiceOnly, 
             <Stat icon={Clock} label="เวลาสอบ" value={`${exam.minutes} นาที`} />
             <Stat icon={Timer} label="เฉลี่ยต่อข้อ" value={fmtDuration(a.secPerQ)} />
           </div>
-          {practiceOnly && <p className="mt-3 text-sm text-muted-foreground">ฝึกทำเท่านั้น ไม่นำคะแนนไปวิเคราะห์ · ก่อนออกจะมีคำเตือน ยืนยันแล้วจบรอบและหยุดเวลา กลับมาทำต่อรอบเดิมไม่ได้</p>}
+          {practiceOnly && <p className="mt-3 text-sm text-muted-foreground">ฝึกทำ: ไม่บันทึกคะแนนเข้ารายงาน · สอบจริงจับเวลา: บันทึกผลทุกครั้งเพื่อวิเคราะห์และรายงานครู · ยืนยันออกแล้วจบรอบ กลับมาทำต่อรอบเดิมไม่ได้</p>}
           {onReview && <Button variant="outline" className="mt-3" onClick={onReview}><ListChecks /> ดูเฉลยรอบล่าสุด</Button>}
           <p className="mt-3 text-sm text-muted-foreground">
             เฉลี่ยคะแนนละ {fmtDuration(a.secPerPoint)} — ข้อที่คะแนนสูงควรให้เวลามากกว่า

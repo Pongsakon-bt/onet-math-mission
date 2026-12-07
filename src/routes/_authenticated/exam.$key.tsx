@@ -8,8 +8,8 @@ import { ExamIntro } from "@/components/exam/ExamIntro";
 import { useEffect, useState } from "react";
 import { Timer, Lock } from "lucide-react";
 import { toast } from "sonner";
-import { loadAttempts } from "@/lib/progress";
-import { annualPracticeSubmitted, finishAnnualPractice, startAnnualPractice, type PracticeTime } from "@/lib/annual-practice";
+import { loadAttempts, waitForAttemptUpload } from "@/lib/progress";
+import { annualPracticeSubmitted, finishAnnualRound, startAnnualPractice, type PracticeTime } from "@/lib/annual-practice";
 import { useAccount } from "@/lib/session";
 import { hasFullContentAccess } from "@/lib/access";
 
@@ -50,6 +50,7 @@ export const Route = createFileRoute("/_authenticated/exam/$key")({
       ไม่พบชุดข้อสอบนี้ <Link to="/" className="underline">กลับหน้าแรก</Link>
     </div>
   ),
+  errorComponent: () => <div role="alert" className="p-6">เปิดข้อสอบไม่สำเร็จ กรุณาลองใหม่</div>,
 });
 
 function ExamPage() {
@@ -91,12 +92,20 @@ function ExamPage() {
     setNow(Date.now());
     setStarted(true);
   };
-  const onStatus = (submitted: boolean, answers: Record<string, unknown>): void => {
+  const onStatus = async (submitted: boolean, answers: Record<string, unknown>): Promise<void> => {
     if (submitted && time && !time.end) {
-      setTime(finishAnnualPractice(key, time, answers));
+      const finished = finishAnnualRound(key, exam, time, answers);
+      setTime(finished);
       setReviewable(true);
+      if (finished.mock && finished.attemptId) {
+        try { await waitForAttemptUpload(finished.attemptId); toast.success("บันทึกผลสอบแล้ว นักเรียนและครูดูผลได้"); }
+        catch { toast.error("เก็บผลในเครื่องแล้ว แต่ส่งผลให้ครูไม่สำเร็จ กรุณากดซิงก์ผลสอบอีกครั้ง"); }
+      }
     }
-    if (!submitted && time?.end) save({ start: Date.now(), mock: !!time.mock });
+    if (!submitted && time?.end) {
+      const next = startAnnualPractice(key, !!time.mock);
+      save(next); setNow(Date.now());
+    }
   };
   const limit = exam.minutes * 60;
   const used = time ? Math.max(0, Math.floor(((time.end ?? now) - time.start) / 1000)) : 0;
@@ -134,7 +143,7 @@ function ExamPage() {
           <Link to="/bank/$level/$subject" params={{ level: exam.level, subject: exam.subject }} className="font-semibold text-primary underline">ไปที่ PRE O-NET</Link>
         </div>
       ) : started ? (
-        <ExamRunner exam={exam} storageKey={key} onStatus={onStatus} practiceOnly mock={!!time?.mock && !time.end} timeUp={!!time?.mock && !time.end && remain <= 0} />
+        <ExamRunner exam={exam} storageKey={key} onStatus={onStatus} practiceOnly={!time?.mock} mock={!!time?.mock && !time.end} timeUp={!!time?.mock && !time.end && remain <= 0} />
       ) : (
         <ExamIntro exam={exam} onStart={start} resumable={false} practiceOnly onReview={reviewable ? () => setStarted(true) : undefined} />
       )}

@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
 import { suggestEssayGrade } from "@/lib/insights.functions";
 import { PredictionCard } from "@/components/PredictionCard";
+import { AnnualResults } from "@/components/AnnualResults";
 import { teacherResetPre } from "@/lib/pre-reset.functions";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 
@@ -148,6 +149,7 @@ function StudentPage() {
               </div>
 
               <PredictionCard level={level} subject={subject} attempts={attempts} studentId={studentId} />
+              <AnnualResults attempts={attempts} level={level} subject={subject} teacher />
               {loaded && name && <div className="no-print flex flex-wrap items-center gap-2 border-y border-border py-3">
                 <span className="text-sm font-semibold">รีเซ็ต PRE · {SUBJECT_NAMES[subject]} {LEVEL_NAMES[level]}</span>
                 <Button size="sm" variant="outline" onClick={() => setResetKind("pre1")}><RotateCcw /> ครั้งที่ 1</Button>

@@ -21,6 +21,9 @@ import { syncMyAttempts, useAccount } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
 import { hasFullContentAccess } from "@/lib/access";
 import { effectiveEssayScore } from "@/lib/essay-grade";
+import { AnnualResults } from "@/components/AnnualResults";
+import { uploadLocalAttempts } from "@/lib/session";
+import { toast } from "sonner";
 
 const LEVELS: Level[] = ["p6", "m3"];
 const LEVEL_NAMES: Record<Level, string> = { p6: "ป.6", m3: "ม.3" };
@@ -117,6 +120,11 @@ function Dashboard() {
               <FourSubjectRadar level={level} attempts={all ?? []} />
               </div>
             </LevelOverview>
+            <AnnualResults attempts={all ?? []} level={level} subject={subject} />
+            <Button size="sm" variant="outline" onClick={async () => {
+              try { await uploadLocalAttempts(); const list = await syncMyAttempts(); if (list) setAll(list); setSynced(true); toast.success("ซิงก์ผลสอบแล้ว"); }
+              catch { toast.error("ซิงก์ไม่สำเร็จ กรุณาตรวจการเชื่อมต่อ"); }
+            }}><Cloud /> ซิงก์ผลสอบอีกครั้ง</Button>
           <div className="space-y-4 border-t border-border pt-4">
           {all !== null && !tests.length && !hasFullContentAccess(account) ? (
             <section className="rounded-2xl border border-border bg-card p-6 text-center shadow-paper">
