@@ -34,4 +34,4 @@
 - [ ] ม.3 English PRE O-NET has only 8 stand-alone questions (all others share passages) — waiting on user decision
 - [x] Student–teacher–school links (plan items 2–7): grade/room, teacher classes, school overview, assignments, move/deactivate students, teacher pages behind login gate. Item 1 (teacher verification) skipped by user.
 
-- [ ] Timed annual exams: save each round, four-year radar with history and per-round analysis, student-only teacher reports; verify persistence and practice exclusion.
+- [x] Timed annual exams: save each round, four-year radar with history and per-round analysis, student-only teacher reports. Two timed submissions persisted after clearing local results; ordinary practice excluded; result review and teacher individual/school views verified; 24 focused tests pass.
