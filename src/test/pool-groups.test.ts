@@ -38,4 +38,15 @@ describe("PRE O-NET set", () => {
       expect(ids.every((id) => alone.has(id))).toBe(true);
     }
   });
+
+  it("tops up reading-heavy subjects with whole linked sets to reach 40", () => {
+    for (const level of ["p6", "m3"] as const) {
+      const pool = poolFor(level, "eng");
+      const ids = pickPreOnet(pool, "eng", 40);
+      expect(ids.length).toBe(40);
+      expect(new Set(ids).size).toBe(40);
+      // every linked question picked brings all of its siblings
+      expect(withPassageGroups(pool, ids).length).toBe(40);
+    }
+  });
 });

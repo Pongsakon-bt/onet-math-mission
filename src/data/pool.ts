@@ -74,7 +74,7 @@ export function standaloneIds(pool: PoolQuestion[]): Set<string> {
 }
 
 /** PRE O-NET set: `size` stand-alone questions spread evenly over the strands (frequent topics and unseen first).
- *  Linked questions are never used, so a set may be shorter than `size` when a subject has too few stand-alone ones. */
+ *  When stand-alone questions run out, whole linked sets (passage + all its questions) fill the rest. */
 export function pickPreOnet(pool: PoolQuestion[], subject: Subject, size: number, seen: Set<string> = new Set(), freq?: Map<string, number>): string[] {
   const alone = standaloneIds(pool);
   const f = (q: PoolQuestion) => freq?.get(baseTopic(q.topic)) ?? 0;
@@ -85,6 +85,17 @@ export function pickPreOnet(pool: PoolQuestion[], subject: Subject, size: number
   const out: string[] = [];
   for (let i = 0; out.length < size && lists.some((l) => l.length > i); i++)
     for (const l of lists) if (l[i] && out.length < size) out.push(l[i]!.id);
+  if (out.length >= size) return out;
+  // Too few stand-alone questions (e.g. reading-heavy English): top up with WHOLE passage/picture sets that fit,
+  // kept together in original order so no question loses its context.
+  const groups = new Map<string, PoolQuestion[]>();
+  for (const q of pool) { const k = groupKey(q); if (k && !alone.has(q.id)) groups.set(k, [...(groups.get(k) ?? []), q]); }
+  const sets = shuffle([...groups.values()]).sort((a, b) => Number(a.some((q) => seen.has(q.id))) - Number(b.some((q) => seen.has(q.id))));
+  for (const g of sets) {
+    if (out.length + g.length > size) continue;
+    out.push(...[...g].sort((a, b) => a.no - b.no).map((q) => q.id));
+    if (out.length === size) break;
+  }
   return out;
 }
 
