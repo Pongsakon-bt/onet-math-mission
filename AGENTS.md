@@ -58,3 +58,4 @@ use the editor.
 - Science post-exam study resolves canonical IDs and shares ScienceSolution between results and annual review; preserves source steps/keys and flags incomplete explanations.
 
 - Shared drills use HMAC-signed capability links and attempt envelopes in shared-drill modules; public calls only read the linked cached drill and strip keys/solutions, score server-side, and keep guest results on-device outside account analytics. This is the only public assessment exception.
+- Build shared drill URLs through share-url.ts using the public deployment origin, never window.location.origin; editor and preview origins require project access and cannot be shared with guests.

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { createDrillShare } from '@/lib/shared-drill.functions';
 import type { DrillScope } from '@/lib/shared-drill';
+import { publicShareUrl } from '@/lib/share-url';
 
 export function DrillShareButton(scope: DrillScope) {
   const create = useServerFn(createDrillShare);
@@ -19,7 +20,7 @@ export function DrillShareButton(scope: DrillScope) {
     try {
       const { token } = await create({ data: scope });
       const path = router.buildLocation({ to: '/shared-drill/$token', params: { token } }).href;
-      const link = `${window.location.origin}${path}`;
+      const link = publicShareUrl(path);
       setUrl(link); setOpen(true);
     } catch (e) { toast.error(e instanceof Error ? e.message : 'สร้างลิงก์ไม่สำเร็จ'); }
     finally { setBusy(false); }
