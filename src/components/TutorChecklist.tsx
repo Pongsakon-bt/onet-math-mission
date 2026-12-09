@@ -8,6 +8,7 @@ import { loadAttempts, levelOf, type Attempt } from "@/lib/progress";
 import { cn } from "@/lib/utils";
 import { syncMyAttempts } from "@/lib/session";
 import { Button } from "@/components/ui/button";
+import { DrillShareButton } from "@/components/DrillShareButton";
 
 /** Every topic that has appeared in the subject's past exams = the full tutoring syllabus.
  *  Each topic is rated from the PRE O-NET round 1 result (ดี / พอใช้ / ต้องติว / ยังไม่ได้วัด). */
@@ -104,6 +105,7 @@ export function TutorChecklist({ level, subject, attempts }: { level: Level; sub
                             <PencilLine /> ทำข้อสอบเรื่องนี้ (20 ข้อ)
                           </Link>
                         </Button>
+                        <DrillShareButton level={level} subject={subject} topic={t.topic} />
                       </li>
                     ))}
                   </ol>

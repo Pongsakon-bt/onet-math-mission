@@ -56,3 +56,5 @@ use the editor.
 - Teacher/admin curriculum access exemptions use hasFullContentAccess on validated accounts; keep student milestone functions and school-scoped editing policies unchanged because content access is not administrative authority.
 - Tutoring plans use a deterministic curriculum allocator and shared O-NET calendar; the authenticated save function derives teacher/school ownership and recomputes the schedule so browser input cannot assign another school.
 - Science post-exam study resolves canonical IDs and shares ScienceSolution between results and annual review; preserves source steps/keys and flags incomplete explanations.
+
+- Shared drills use HMAC-signed capability links and attempt envelopes in shared-drill modules; public calls only read the linked cached drill and strip keys/solutions, score server-side, and keep guest results on-device outside account analytics. This is the only public assessment exception.

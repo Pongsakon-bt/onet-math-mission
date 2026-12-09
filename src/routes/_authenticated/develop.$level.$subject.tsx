@@ -11,6 +11,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { cn } from "@/lib/utils";
 import { useAccount } from "@/lib/session";
 import { hasFullContentAccess } from "@/lib/access";
+import { DrillShareButton } from "@/components/DrillShareButton";
 
 export const Route = createFileRoute("/_authenticated/develop/$level/$subject")({
   loader: ({ params }) => {
@@ -133,10 +134,10 @@ function DevelopPage() {
                         <div className={cn("h-full", skillTone(t.skill))} style={{ width: `${t.skill ?? 0}%` }} />
                       </div>
                     </div>
-                    <Link to="/drill/$level/$subject/$topic" params={{ level, subject, topic: String(t.index) }}
+                    <div className="flex flex-wrap items-center gap-2"><Link to="/drill/$level/$subject/$topic" params={{ level, subject, topic: String(t.index) }}
                       className="inline-flex items-center justify-center gap-1 rounded-xl border-2 border-foreground px-3 py-1.5 text-sm font-semibold hover:bg-secondary">
                       <PencilLine className="h-4 w-4" /> ข้อสอบย่อย 20 ข้อ
-                    </Link>
+                    </Link><DrillShareButton level={level} subject={subject} topic={t.topic} /></div>
                   </li>
                 ))}
               </ul>}

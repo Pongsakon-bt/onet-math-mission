@@ -19,6 +19,7 @@ import { Route as P6RouteImport } from './routes/p6'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedTeacherRouteImport } from './routes/_authenticated/teacher'
+import { Route as SharedDrillTokenRouteImport } from './routes/shared-drill.$token'
 import { Route as AuthenticatedExamKeyRouteImport } from './routes/_authenticated/exam.$key'
 import { Route as AuthenticatedResultIdRouteImport } from './routes/_authenticated/result.$id'
 import { Route as AuthenticatedTeacherStudentIdRouteImport } from './routes/_authenticated/teacher_.$studentId'
@@ -79,6 +80,11 @@ const AuthenticatedTeacherRoute = AuthenticatedTeacherRouteImport.update({
   id: '/teacher',
   path: '/teacher',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const SharedDrillTokenRoute = SharedDrillTokenRouteImport.update({
+  id: '/shared-drill/$token',
+  path: '/shared-drill/$token',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedExamKeyRoute = AuthenticatedExamKeyRouteImport.update({
   id: '/exam/$key',
@@ -155,6 +161,7 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/teacher': typeof AuthenticatedTeacherRoute
+  '/shared-drill/$token': typeof SharedDrillTokenRoute
   '/exam/$key': typeof AuthenticatedExamKeyRoute
   '/result/$id': typeof AuthenticatedResultIdRoute
   '/teacher/$studentId': typeof AuthenticatedTeacherStudentIdRoute
@@ -177,6 +184,7 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/teacher': typeof AuthenticatedTeacherRoute
+  '/shared-drill/$token': typeof SharedDrillTokenRoute
   '/exam/$key': typeof AuthenticatedExamKeyRoute
   '/result/$id': typeof AuthenticatedResultIdRoute
   '/teacher/$studentId': typeof AuthenticatedTeacherStudentIdRoute
@@ -201,6 +209,7 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/teacher': typeof AuthenticatedTeacherRoute
+  '/shared-drill/$token': typeof SharedDrillTokenRoute
   '/_authenticated/exam/$key': typeof AuthenticatedExamKeyRoute
   '/_authenticated/result/$id': typeof AuthenticatedResultIdRoute
   '/_authenticated/teacher_/$studentId': typeof AuthenticatedTeacherStudentIdRoute
@@ -225,6 +234,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/dashboard'
     | '/teacher'
+    | '/shared-drill/$token'
     | '/exam/$key'
     | '/result/$id'
     | '/teacher/$studentId'
@@ -247,6 +257,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/dashboard'
     | '/teacher'
+    | '/shared-drill/$token'
     | '/exam/$key'
     | '/result/$id'
     | '/teacher/$studentId'
@@ -270,6 +281,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/_authenticated/dashboard'
     | '/_authenticated/teacher'
+    | '/shared-drill/$token'
     | '/_authenticated/exam/$key'
     | '/_authenticated/result/$id'
     | '/_authenticated/teacher_/$studentId'
@@ -292,6 +304,7 @@ export interface RootRouteChildren {
   M3Route: typeof M3Route
   P6Route: typeof P6Route
   RegisterRoute: typeof RegisterRoute
+  SharedDrillTokenRoute: typeof SharedDrillTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -365,6 +378,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/teacher'
       preLoaderRoute: typeof AuthenticatedTeacherRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/shared-drill/$token': {
+      id: '/shared-drill/$token'
+      path: '/shared-drill/$token'
+      fullPath: '/shared-drill/$token'
+      preLoaderRoute: typeof SharedDrillTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/exam/$key': {
       id: '/_authenticated/exam/$key'
@@ -496,6 +516,7 @@ const rootRouteChildren: RootRouteChildren = {
   M3Route: M3Route,
   P6Route: P6Route,
   RegisterRoute: RegisterRoute,
+  SharedDrillTokenRoute: SharedDrillTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
