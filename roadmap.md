@@ -36,4 +36,4 @@
 
 - [x] Timed annual exams: save each round, four-year radar with history and per-round analysis, student-only teacher reports. Two timed submissions persisted after clearing local results; ordinary practice excluded; result review and teacher individual/school views verified; 24 focused tests pass.
 
-- [ ] Shared cached drills: share controls in every topic list; public name/class entry, elapsed timer, server-only scoring without solutions, timestamped PNG result; verify signed-in sharing and signed-out completion.
+- [x] Shared cached drills: topic share controls, public name/class entry, elapsed timer, server-only scoring without solutions and timestamped PNG; temporary test-account sharing verified across 8 level/subject scopes, guest submission/download/reloaded result and mobile layouts verified; 5 focused tests pass. Guest results stay on-device, not school analytics.
