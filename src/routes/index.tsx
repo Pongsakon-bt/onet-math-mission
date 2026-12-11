@@ -6,6 +6,7 @@ import { FileCheck2, Smartphone, Target, School, Lightbulb, TrendingUp } from "l
 import { SUBJECTS } from "@/components/subject-ui";
 import { OnetCountdown } from "@/components/OnetCountdown";
 import { IntroVideo } from "@/components/IntroVideo";
+import { useAccount } from "@/lib/session";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -47,6 +48,8 @@ const STATS = [
 ];
 
 function Index() {
+  // Signed-in users already know the system, so the intro video moves to the bottom of the page.
+  const signedIn = Boolean(useAccount());
   return (
     <div className="min-h-dvh bg-background">
       <SiteNav />
@@ -60,7 +63,7 @@ function Index() {
               <span key={s.key} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold text-primary-foreground ${s.color}`}><s.icon className="h-4 w-4" />{s.name}</span>
             ))}
           </div>
-          <IntroVideo />
+          {!signedIn && <IntroVideo />}
           <OnetCountdown />
         </section>
 
@@ -119,6 +122,14 @@ function Index() {
           <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">สมัครด้วยรหัสโรงเรียน สพฐ. 10 หลัก ครูคนแรกเปิดระบบหลังบ้านของโรงเรียน ดูแดชบอร์ดคะแนนนักเรียนทุกคน</p>
           <Link to="/p6" className="mt-4 inline-block rounded-full bg-primary px-5 py-2 font-semibold text-primary-foreground">เริ่มใช้งาน</Link>
         </section>
+
+        {signedIn && (
+          <section className="mt-12">
+            <h2 className="font-display text-2xl sm:text-3xl">วิดีโอแนะนำการใช้งาน</h2>
+            <p className="mt-1 text-sm text-muted-foreground">ทวนขั้นตอนการใช้งานครังเดียว ครบใน 2 นาที</p>
+            <IntroVideo />
+          </section>
+        )}
       </main>
       <footer className="border-t bg-card/80 px-4 py-6 text-center text-sm text-muted-foreground">
         <p>ผู้ออกแบบระบบและพัฒนา COOL QUIZ : O-NET</p>
