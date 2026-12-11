@@ -30,6 +30,40 @@ export type Database = {
         }
         Relationships: []
       }
+      admin_feedback: {
+        Row: {
+          category: string
+          created_at: string
+          id: string
+          image_paths: string[]
+          message: string
+          page_url: string | null
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string
+          created_at?: string
+          id?: string
+          image_paths?: string[]
+          message: string
+          page_url?: string | null
+          status?: string
+          user_id?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          id?: string
+          image_paths?: string[]
+          message?: string
+          page_url?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       assignments: {
         Row: {
           created_at: string
