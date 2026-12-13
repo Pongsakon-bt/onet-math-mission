@@ -134,7 +134,7 @@ function TeacherPage() {
   );
 
   return (
-    <PageShell title="หน้าครู" sub={`โรงเรียน${acc.schoolName}`}>
+    <PageShell title="หน้าครู" sub={`โรงเรียน${acc.schoolName}`} navigation level={level}>
       <main className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-5xl space-y-4 px-3 py-4 sm:px-4 sm:py-6">
           <div className="flex flex-wrap items-end justify-between gap-2">

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { MIN_PASSWORD } from "./account-id";
+import { z } from "zod";
 
 /** Verify caller is admin (via their own RLS-scoped client), then return the privileged client. */
 async function adminClient(ctx: { supabase: any; userId: string }) {
@@ -15,6 +16,34 @@ export const amIAdmin = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { data } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
     return !!data;
+  });
+
+export const adminFeedbackList = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = await adminClient(context);
+    const { data: rows, error } = await db.from("admin_feedback").select("*").order("created_at", { ascending: false }).limit(500);
+    if (error) throw new Error("โหลดข้อเสนอแนะไม่สำเร็จ");
+    const ids = [...new Set((rows ?? []).map((r) => r.user_id))];
+    const { data: profiles } = ids.length ? await db.from("profiles").select("id,first_name,last_name,school_code").in("id", ids) : { data: [] };
+    const codes = [...new Set((profiles ?? []).map((p) => p.school_code))];
+    const { data: schools } = codes.length ? await db.from("schools").select("code,name,province").in("code", codes) : { data: [] };
+    return Promise.all((rows ?? []).map(async (row) => {
+      const profile = profiles?.find((p) => p.id === row.user_id);
+      const school = schools?.find((s) => s.code === profile?.school_code);
+      const { data: images } = row.image_paths.length ? await db.storage.from("feedback-images").createSignedUrls(row.image_paths, 3600) : { data: [] };
+      return { ...row, sender: profile ? `${profile.first_name} ${profile.last_name}` : "ผู้ใช้งาน", school: school?.name ?? "", province: school?.province ?? "", images: (images ?? []).map((i) => i.signedUrl).filter((url): url is string => !!url) };
+    }));
+  });
+
+export const adminFeedbackStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid(), status: z.enum(["open", "done"]) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const db = await adminClient(context);
+    const { data: row, error } = await db.from("admin_feedback").update({ status: data.status }).eq("id", data.id).select("id").maybeSingle();
+    if (error || !row) throw new Error("เปลี่ยนสถานะไม่สำเร็จ");
+    return { ok: true };
   });
 
 /** Everything the admin page needs: schools in use, users, attempts summary, essays. */

@@ -5,6 +5,7 @@ import { BrandHomeLink } from "@/components/BrandHomeLink";
 import type { Level } from "@/data/catalog";
 import { useAccount } from "@/lib/session";
 import { canShowDashboard } from "@/lib/access";
+import { FeedbackButton } from "@/components/FeedbackButton";
 
 const TABS: { to: "/p6" | "/m3"; short: string; full: string }[] = [
   { to: "/p6", short: "ป.6", full: "ประถมศึกษาปีที่ 6" },
@@ -19,7 +20,7 @@ export function SiteNav({ level }: { level?: Level }) {
         <div className="flex items-center gap-2">
           <BrandHomeLink compact showName />
         </div>
-        <nav aria-label="เมนูหลัก" className="col-span-2 row-start-2 flex min-w-0 items-center justify-center gap-1 lg:col-span-1 lg:row-start-auto lg:gap-2">
+        <nav aria-label="เมนูหลัก" className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center justify-center gap-1 lg:col-span-1 lg:row-start-auto lg:gap-2">
           <Link to="/" activeOptions={{ exact: true }} className="rounded-md px-3 py-2 text-sm font-semibold text-nav-muted transition-colors hover:bg-nav-hover hover:text-nav-text data-[status=active]:bg-nav-active data-[status=active]:text-nav-text">หน้าหลัก</Link>
           {TABS.map((t) => (
             <Link key={t.to} to={t.to}
@@ -32,6 +33,7 @@ export function SiteNav({ level }: { level?: Level }) {
             className="inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-semibold text-nav-muted transition-colors hover:bg-nav-hover hover:text-nav-text">
             <BookOpen className="h-4 w-4" /><span>คู่มือ</span>
           </a>
+          <FeedbackButton />
         </nav>
         <div className="flex min-w-0 items-center justify-end gap-2">
           {canShowDashboard(account) && <Link to="/dashboard" search={{ level: level ?? "p6", subject: "math" }} aria-label="แดชบอร์ดของฉัน"

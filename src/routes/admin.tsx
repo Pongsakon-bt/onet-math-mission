@@ -14,6 +14,9 @@ import { SUBJECT_NAMES } from "@/data/catalog";
 import type { Subject } from "@/data/exam-types";
 import { ThailandMap } from "@/components/admin/ThailandMap";
 import { REGIONS, regionOf } from "@/data/thai-provinces";
+import { FeedbackInbox, useFeedbackInbox } from "@/components/admin/FeedbackInbox";
+import { firstJoined, inActivityWindow, type ActivityWindow } from "@/lib/admin-activity";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/admin")({
   ssr: false,
@@ -29,7 +32,7 @@ export const Route = createFileRoute("/admin")({
   component: AdminPage,
 });
 
-type Tab = "overview" | "schools" | "users" | "essays";
+type Tab = "overview" | "schools" | "users" | "essays" | "feedback";
 
 function AdminPage() {
   const navigate = useNavigate();
@@ -59,7 +62,7 @@ function AdminPage() {
 
   const d = q.data;
   return (
-    <PageShell title="ผู้ดูแลระบบ">
+    <PageShell title="ผู้ดูแลระบบ" navigation>
       <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-6xl space-y-5 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4">
@@ -91,7 +94,8 @@ function DrillPrefill() {
     setSt((s) => s && { ...s, running: true });
     const worker = async () => {
       while (queue.length && !stop.current) {
-        const t = queue.shift()!;
+        const t = queue.shift();
+        if (!t) break;
         let ok = false;
         try { ok = (await fill({ data: t })).ok; } catch { ok = false; }
         setSt((s) => s && { ...s, left: ok ? s.left - 1 : s.left, done: s.done + (ok ? 1 : 0), fail: s.fail + (ok ? 0 : 1) });
@@ -127,6 +131,12 @@ function AdminBody({ d, tab, setTab, school, setSchool, search, setSearch, refre
   const schoolName = useMemo(() => new Map(d.schools.map((s) => [s.code, s])), [d.schools]);
   const nameOf = useMemo(() => new Map(d.profiles.map((p) => [p.id, p])), [d.profiles]);
   const pending = d.essays.filter((e) => e.score == null).length;
+  const feedback = useFeedbackInbox();
+  const [schoolFilter, setSchoolFilter] = useState("all");
+  const [schoolSearch, setSchoolSearch] = useState("");
+  const [sort, setSort] = useState("joined");
+  const [userWindow, setUserWindow] = useState<ActivityWindow>("all");
+  const now = Date.now();
 
   const schoolRows = d.schools.map((s) => {
     const ps = d.profiles.filter((p) => p.school_code === s.code);
@@ -134,6 +144,8 @@ function AdminBody({ d, tab, setTab, school, setSchool, search, setSearch, refre
     const at = d.attempts.filter((a) => ids.has(a.user_id) && a.pct != null);
     return {
       ...s,
+      joined: firstJoined(ps.map((p) => p.created_at)),
+      newUsers: ps.filter((p) => inActivityWindow(p.created_at, "week", now)).length,
       teachers: ps.filter((p) => roleOf.get(p.id) === "teacher").length,
       students: ps.filter((p) => roleOf.get(p.id) === "student").length,
       attempts: at.length,
@@ -159,25 +171,31 @@ function AdminBody({ d, tab, setTab, school, setSchool, search, setSearch, refre
     return { region: rg, provinces: ps.length, schools: ps.reduce((t, p) => t + p.schools, 0), students: ps.reduce((t, p) => t + p.students, 0), avg: n ? Math.round(sum / n) : null };
   });
   const shownSchools = province ? schoolRows.filter((s) => (s.province ?? "ไม่ระบุ") === province) : schoolRows;
+  const filteredSchools = shownSchools.filter((s) =>
+    (!schoolSearch || `${s.name} ${s.code} ${s.province ?? ""}`.includes(schoolSearch)) &&
+    (schoolFilter === "all" || (schoolFilter === "active" ? s.attempts > 0 : schoolFilter === "users" ? s.newUsers > 0 : inActivityWindow(s.joined, schoolFilter === "week" ? "week" : "seven", now)))
+  ).sort((a, b) => sort === "students" ? b.students - a.students : sort === "attempts" ? b.attempts - a.attempts : Date.parse(b.joined ?? "1970-01-01") - Date.parse(a.joined ?? "1970-01-01"));
 
   const users = d.profiles.filter((p) => (!school || p.school_code === school)
+    && (userWindow === "all" || inActivityWindow(p.created_at, userWindow, now))
     && (!search || `${p.first_name} ${p.last_name}`.toLowerCase().includes(search.toLowerCase())));
   const essays = d.essays.filter((e) => !school || nameOf.get(e.user_id)?.school_code === school);
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <Kpi label="โรงเรียนที่ใช้งาน" value={d.schools.length} />
         <Kpi label="ครู" value={d.roles.filter((r) => r.role === "teacher").length} />
         <Kpi label="นักเรียน" value={d.roles.filter((r) => r.role === "student").length} />
         <Kpi label="ครั้งที่ทำข้อสอบ" value={d.attempts.filter((a) => roleOf.get(a.user_id) === "student").length} />
         <Kpi label="ข้อเขียนรอตรวจ" value={pending} />
+        <Kpi label="โรงเรียนใหม่สัปดาห์นี้" value={schoolRows.filter((s) => inActivityWindow(s.joined, "week", now)).length} />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {(["overview", "schools", "users", "essays"] as Tab[]).map((t) => (
+        {(["overview", "schools", "users", "essays", "feedback"] as Tab[]).map((t) => (
           <Button key={t} size="sm" variant={tab === t ? "default" : "outline"} onClick={() => setTab(t)}>
-            {t === "overview" ? "แดชบอร์ดสรุป" : t === "schools" ? "โรงเรียน" : t === "users" ? "ผู้ใช้" : `ข้อเขียน (${pending})`}
+            {t === "overview" ? "แดชบอร์ดสรุป" : t === "schools" ? "โรงเรียน" : t === "users" ? "ผู้ใช้" : t === "feedback" ? `ข้อเสนอแนะ (${feedback.data?.filter((r) => r.status === "open").length ?? 0})` : `ข้อเขียน (${pending})`}
           </Button>
         ))}
         {school && (
@@ -242,31 +260,42 @@ function AdminBody({ d, tab, setTab, school, setSchool, search, setSearch, refre
       )}
 
       {tab === "schools" && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Input aria-label="ค้นหาโรงเรียน" placeholder="ชื่อโรงเรียน รหัส หรือจังหวัด" value={schoolSearch} onChange={(e) => setSchoolSearch(e.target.value)} className="max-w-xs" />
+            <Select value={schoolFilter} onValueChange={setSchoolFilter}><SelectTrigger aria-label="กรองโรงเรียน" className="w-60"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">โรงเรียนทั้งหมด</SelectItem><SelectItem value="week">โรงเรียนใหม่สัปดาห์นี้</SelectItem><SelectItem value="seven">โรงเรียนใหม่ 7 วันล่าสุด</SelectItem><SelectItem value="users">มีผู้สมัครใหม่สัปดาห์นี้</SelectItem><SelectItem value="active">มีนักเรียนสอบแล้ว</SelectItem></SelectContent></Select>
+            <Select value={sort} onValueChange={setSort}><SelectTrigger aria-label="เรียงโรงเรียน" className="w-52"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="joined">เข้าร่วมล่าสุด</SelectItem><SelectItem value="students">นักเรียนมากที่สุด</SelectItem><SelectItem value="attempts">ทำข้อสอบมากที่สุด</SelectItem></SelectContent></Select>
+            {province && <Button variant="outline" size="sm" onClick={() => setProvince("")}>ล้างจังหวัด {province}</Button>}
+            <span className="text-sm text-muted-foreground">{filteredSchools.length} โรงเรียน</span>
+          </div>
         <div className="overflow-x-auto rounded-2xl border border-border bg-card">
           <table className="w-full text-sm">
             <thead className="bg-secondary text-left"><tr>
-              <th className="p-3">โรงเรียน</th><th className="p-3">จังหวัด</th><th className="p-3 text-right">ครู</th>
+              <th className="p-3">โรงเรียน</th><th className="p-3">จังหวัด</th><th className="p-3 whitespace-nowrap">เข้าร่วมเมื่อ</th><th className="p-3 text-right whitespace-nowrap">ผู้สมัครใหม่สัปดาห์นี้</th><th className="p-3 text-right">ครู</th>
               <th className="p-3 text-right">นักเรียน</th><th className="p-3 text-right">ทำข้อสอบ</th><th className="p-3 text-right">เฉลี่ย</th><th />
             </tr></thead>
             <tbody>
-              {shownSchools.map((s) => (
+              {filteredSchools.map((s) => (
                 <tr key={s.code} className="border-t border-border">
-                  <td className="p-3"><div className="font-semibold">{s.name}</div><div className="text-xs text-muted-foreground">{s.code}</div></td>
+                  <td className="p-3"><div className="font-semibold">{s.name} {inActivityWindow(s.joined, "seven", now) && <span className="rounded bg-primary/10 px-1.5 py-0.5 text-xs text-primary">ใหม่</span>}</div><div className="text-xs text-muted-foreground">{s.code}</div></td>
                   <td className="p-3">{s.province ?? "-"}</td>
+                  <td className="p-3 whitespace-nowrap">{s.joined ? new Date(s.joined).toLocaleDateString("th-TH", { timeZone: "Asia/Bangkok" }) : "-"}</td>
+                  <td className="p-3 text-right">{s.newUsers > 0 ? <Button size="sm" variant="ghost" onClick={() => { setSchool(s.code); setUserWindow("week"); setTab("users"); }}>{s.newUsers} คน</Button> : "-"}</td>
                   <td className="p-3 text-right">{s.teachers}</td><td className="p-3 text-right">{s.students}</td>
                   <td className="p-3 text-right">{s.attempts}</td><td className="p-3 text-right">{s.avg == null ? "-" : `${s.avg}%`}</td>
                   <td className="p-3 text-right"><Button size="sm" variant="outline" onClick={() => { setSchool(s.code); setTab("users"); }}>ดูผู้ใช้</Button></td>
                 </tr>
               ))}
-              {!schoolRows.length && <tr><td className="p-6 text-center text-muted-foreground" colSpan={7}>ยังไม่มีโรงเรียนใช้งาน</td></tr>}
+              {!filteredSchools.length && <tr><td className="p-6 text-center text-muted-foreground" colSpan={9}>ไม่พบโรงเรียนตามตัวกรอง</td></tr>}
             </tbody>
           </table>
+        </div>
         </div>
       )}
 
       {tab === "users" && (
         <div className="space-y-3">
-          <Input placeholder="ค้นหาชื่อ" value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-xs" />
+          <div className="flex flex-wrap gap-2"><Input placeholder="ค้นหาชื่อ" value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-xs" /><Select value={userWindow} onValueChange={(v) => setUserWindow(v as ActivityWindow)}><SelectTrigger aria-label="กรองผู้สมัคร" className="w-56"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">ผู้ใช้ทั้งหมด</SelectItem><SelectItem value="week">สมัครใหม่สัปดาห์นี้</SelectItem><SelectItem value="seven">สมัครใหม่ 7 วันล่าสุด</SelectItem></SelectContent></Select></div>
           <div className="space-y-2">
             {users.map((p) => (
               <UserRow key={p.id} p={p} role={roleOf.get(p.id) ?? "-"} school={schoolName.get(p.school_code)?.name ?? p.school_code}
@@ -285,6 +314,7 @@ function AdminBody({ d, tab, setTab, school, setSchool, search, setSearch, refre
           {!essays.length && <p className="text-muted-foreground">ยังไม่มีข้อเขียน</p>}
         </div>
       )}
+      {tab === "feedback" && <FeedbackInbox />}
     </>
   );
 }
@@ -308,7 +338,7 @@ function UserRow({ p, role, school, attempts, onChanged }: {
       <div className="flex flex-wrap items-center gap-2">
         <button className="text-left" onClick={() => setOpen(!open)}>
           <div className="font-semibold">{p.first_name} {p.last_name} <span className="ml-1 rounded-full bg-secondary px-2 py-0.5 text-xs">{role === "teacher" ? "ครู" : role === "student" ? "นักเรียน" : role}</span></div>
-          <div className="text-xs text-muted-foreground">{school} · ทำข้อสอบ {attempts.length} ครั้ง</div>
+          <div className="text-xs text-muted-foreground">{school} · ทำข้อสอบ {attempts.length} ครั้ง · สมัคร {new Date(p.created_at).toLocaleDateString("th-TH")}</div>
         </button>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={async () => {

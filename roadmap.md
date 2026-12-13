@@ -37,3 +37,6 @@
 - [x] Timed annual exams: save each round, four-year radar with history and per-round analysis, student-only teacher reports. Two timed submissions persisted after clearing local results; ordinary practice excluded; result review and teacher individual/school views verified; 24 focused tests pass.
 
 - [x] Shared cached drills: topic share controls, public name/class entry, elapsed timer, server-only scoring without solutions and timestamped PNG; temporary test-account sharing verified across 8 level/subject scopes, guest submission/download/reloaded result and mobile layouts verified; 5 focused tests pass. Guest results stay on-device, not school analytics.
+
+- [ ] Complete signed-in feedback navigation, image/paste submission, own history and admin review/status.
+- [ ] Add school join dates, new-school/user filters and sorting to admin.
