@@ -91,10 +91,18 @@ export function pickPreOnet(pool: PoolQuestion[], subject: Subject, size: number
   const groups = new Map<string, PoolQuestion[]>();
   for (const q of pool) { const k = groupKey(q); if (k && !alone.has(q.id)) groups.set(k, [...(groups.get(k) ?? []), q]); }
   const sets = shuffle([...groups.values()]).sort((a, b) => Number(a.some((q) => seen.has(q.id))) - Number(b.some((q) => seen.has(q.id))));
-  for (const g of sets) {
-    if (out.length + g.length > size) continue;
-    out.push(...[...g].sort((a, b) => a.no - b.no).map((q) => q.id));
-    if (out.length === size) break;
+  // Find an exact combination rather than greedy filling, which can leave 39/40.
+  const combinations = new Map<number, PoolQuestion[][]>([[0, []]]);
+  for (const group of sets) {
+    for (const [count, chosen] of [...combinations.entries()]) {
+      const next = count + group.length;
+      if (next <= size && !combinations.has(next)) combinations.set(next, [...chosen, group]);
+    }
+  }
+  for (let singles = out.length; singles >= 0; singles--) {
+    const chosen = combinations.get(size - singles);
+    if (!chosen) continue;
+    return [...out.slice(0, singles), ...chosen.flatMap((group) => [...group].sort((a, b) => a.no - b.no).map((q) => q.id))];
   }
   return out;
 }

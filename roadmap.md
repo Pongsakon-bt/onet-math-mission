@@ -12,7 +12,7 @@
 - [x] Teacher weekly tutoring planner: all selected topics through shared exam deadline; signed-in create/save/reopen and ownership verified; desktop/mobile checked.
 - [ ] Verify school resource visibility through a student session — current injected session is a teacher, not a student.
 - [x] Hide signed-out dashboard navigation and gate all assessment routes; 17 tests pass and signed-out browser access redirects to login.
-- [ ] Verify signed-in assessment access in browser — requesting user has no matching app account/session; validated-user guard covered by unit test.
+- [x] Signed-in assessment access verified in later annual exam, shared drill and teacher content checks.
 - [x] Generate 50 additional missing drill topics; verified 20 saved questions per topic, total ready 265/439.
 - [x] 2568 sets: all 4 subjects ป.6 + ม.3
 - [x] 2567 sets (exam Feb 2568): all 8 (answers taken from answer sheets in the files)
@@ -31,12 +31,12 @@
 - [x] Past-exam analysis page per level+subject (topics per question, most frequent topics, what to tutor); diagnostic favours frequent topics
 - [x] PRE O-NET: round 1 (40 stand-alone questions, once) unlocks yearly sets, analysis and round 2 (save or retry)
 - [x] Picture zoom in exams; subject colours inside exam screens; dashboard overview per level
-- [ ] ม.3 English PRE O-NET has only 8 stand-alone questions (all others share passages) — waiting on user decision
+- [x] ม.3 English PRE O-NET: whole linked groups top up stand-alone questions to 40; pool-groups tests cover both levels.
 - [x] Student–teacher–school links (plan items 2–7): grade/room, teacher classes, school overview, assignments, move/deactivate students, teacher pages behind login gate. Item 1 (teacher verification) skipped by user.
 
 - [x] Timed annual exams: save each round, four-year radar with history and per-round analysis, student-only teacher reports. Two timed submissions persisted after clearing local results; ordinary practice excluded; result review and teacher individual/school views verified; 24 focused tests pass.
 
 - [x] Shared cached drills: topic share controls, public name/class entry, elapsed timer, server-only scoring without solutions and timestamped PNG; temporary test-account sharing verified across 8 level/subject scopes, guest submission/download/reloaded result and mobile layouts verified; 5 focused tests pass. Guest results stay on-device, not school analytics.
 
-- [ ] Complete signed-in feedback navigation, image/paste submission, own history and admin review/status.
-- [ ] Add school join dates, new-school/user filters and sorting to admin.
+- [x] Signed-in feedback navigation, image/paste submission, own history and admin review/status; teacher send/image/reload and admin image/status/reload verified, desktop/mobile checked, 6 focused tests pass.
+- [x] Admin school join dates, new-school/user filters, sorting and weekly summary; Thailand Monday boundaries tested and live admin filters verified.

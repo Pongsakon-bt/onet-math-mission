@@ -38,7 +38,7 @@ use the editor.
 ## Project rules
 - Assessment, learning, analysis, results and personal dashboard routes live under the client-only _authenticated gate while preserving their public URL paths, so signed-out navigation cannot mount exam content. AccountProvider owns the sole auth-change subscriber so menus and route access update together.
 - Shared headers use BrandHomeLink for consistent logo rendering and navigation to the home page.
-- PRE O-NET sets come from `pickPreOnet`: stand-alone questions first, topped up with whole passage/picture sets when a subject (e.g. English) lacks enough, so sets reach 40 without splitting linked questions.
+- PRE O-NET sets come from `pickPreOnet`: stand-alone questions first, then exact-size subset selection of whole passage/picture groups (reducing singles only when needed), so reading-heavy sets reliably reach 40 without splitting linked questions.
 - Unlocking yearly sets, round 2 and analysis is gated by a finished `pre1` attempt (`isPreUnlocked` in src/lib/skill.ts), so the gate lives in one tested place.
 - Exam screens recolour `--primary` to the subject colour via `subjectVars`, so components keep using `primary` tokens.
 - ExamRunner owns the shared router/pagehide exit guard and notifies sessions with an exit reason; each session saves without redirecting so confirmed exits preserve the intended destination and completed attempts cannot resume.
