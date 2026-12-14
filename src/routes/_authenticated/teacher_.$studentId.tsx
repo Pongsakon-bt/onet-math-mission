@@ -81,7 +81,8 @@ function StudentPage() {
     return keys.map((k) => {
       const [level, subject] = k.split("|") as [Level, Subject];
       const list = attempts.filter((a) => a.level === level && a.subject === subject);
-      const tests = list.filter((a) => a.kind !== "practice");
+      // Practice, drills and post-lesson retests must not look like a remaining PRE result.
+      const tests = list.filter((a) => a.kind === "pre1" || a.kind === "pre2" || a.kind === "full" || a.kind === "diagnostic");
       const first = tests[0] ? strandScores(tests[0].items) : new Map();
       const latest = new Map<string, number>();
       for (const a of tests) for (const [n, v] of strandScores(a.items)) latest.set(n, v.pct);
