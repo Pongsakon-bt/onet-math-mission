@@ -1,4 +1,5 @@
 # Roadmap
+- [x] PRE1/PRE2: manual submit hidden until all questions/sub-items are answered; both 40-question rounds and mobile verified without uploading results, automatic complete color and unchanged exit tests verified.
 - [x] English speech: prioritize enhanced/native voices after loading, retain punctuation/dialogue pauses and silence blanks; coordinated stop/slow controls verified with instrumented browser and 6 tests. Audible quality cannot be verified here because the sandbox has no English voices; actual quality depends on the device.
 - [x] English post-exam study: 256 records, both levels/2565–2568, source passages/options/keys/reasons preserved, shared solution/result picker and existing speech controls; signed-in annual submission/reload/desktop/mobile verified; 9 focused tests pass.
 - [x] Thai post-exam study: 208 source records, both levels/2565–2568, original passages/options/keys/rubrics preserved, shared solution/result picker; signed-in annual submission/essay/reload/mobile verified and 9 focused tests pass. Missing source explanations/rubrics are flagged, not invented.

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Lightbulb, RotateCcw, Check, X, Delete, SkipForward, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { isAnswered } from "@/lib/exam-completion";
 import { isCorrect, scoreExam, type Exam, type Question } from "@/data/exams";
 import { hints } from "@/data/hints";
 import { Rich } from "./Rich";
@@ -17,7 +18,7 @@ import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, A
 
 type Answers = Record<string, unknown>;
 
-export function ExamRunner({ exam, storageKey, onStatus, mock, timeUp, practiceOnly }: { exam: Exam; storageKey: string; onStatus?: (submitted: boolean, answers: Record<string, unknown>, reason?: "exit") => void | Promise<void>; mock?: boolean; timeUp?: boolean; practiceOnly?: boolean }) {
+export function ExamRunner({ exam, storageKey, onStatus, mock, timeUp, practiceOnly, requireComplete = false }: { exam: Exam; storageKey: string; onStatus?: (submitted: boolean, answers: Record<string, unknown>, reason?: "exit") => void | Promise<void>; mock?: boolean; timeUp?: boolean; practiceOnly?: boolean; requireComplete?: boolean }) {
   const key = `exam-answers-${storageKey}`;
   const [answers, setAnswers] = useState<Answers>({});
   const [idx, setIdx] = useState(0);
@@ -76,6 +77,7 @@ export function ExamRunner({ exam, storageKey, onStatus, mock, timeUp, practiceO
     setIdx(j === -1 ? (idx + 1) % qs.length : j);
   };
   const submit = () => {
+    if (requireComplete && left > 0) return;
     if (left > 0 && !confirm) return setConfirm(true);
     setConfirm(false);
     setSubmitted(true);
@@ -153,6 +155,8 @@ export function ExamRunner({ exam, storageKey, onStatus, mock, timeUp, practiceO
             <Button variant="outline" size="sm" onClick={() => { exited.current = false; setAnswers({}); setSubmitted(false); setIdx(0); }}>
               <RotateCcw /> ทำใหม่
             </Button>
+          ) : requireComplete && left > 0 ? (
+            <p className="text-xs text-muted-foreground sm:text-sm" role="status">ตอบให้ครบอีก {left} ข้อ จึงจะส่งข้อสอบได้</p>
           ) : confirm ? (
             <div className="flex items-center gap-2 text-sm">
               <span className="hidden text-highlight-strong sm:inline">ยังไม่ทำอีก {left} ข้อ</span>
@@ -226,15 +230,6 @@ function QuestionStrip({ exam, idx, setIdx, answers, submitted, answeredCount, r
       </div>
     </nav>
   );
-}
-
-function isAnswered(q: Question, v: unknown) {
-  if (v === undefined || v === "") return false;
-  if (q.type === "truefalse") return Object.keys(v as object).length === q.items.length;
-  if (q.type === "multi") return (v as number[]).length > 0;
-  if (q.type === "order") return (v as number[]).length === q.answer.length;
-  if (q.type === "essay") return String(v).trim().length > 0;
-  return true;
 }
 
 function Verdict({ ok }: { ok: boolean }) {
