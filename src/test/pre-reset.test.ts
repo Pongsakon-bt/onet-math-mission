@@ -11,7 +11,9 @@ describe("teacher PRE reset", () => {
     const fresh = attempt("pre1", cutoff + 1);
     const otherRound = attempt("pre2", cutoff - 1);
     const otherSubject = attempt("pre1", cutoff - 1, "math");
-    expect(afterPreResets([old, fresh, otherRound, otherSubject], resets)).toEqual([fresh, otherRound, otherSubject]);
+    const drill = attempt("drill", cutoff - 1);
+    const retest = attempt("retest", cutoff - 1);
+    expect(afterPreResets([old, fresh, otherRound, otherSubject, drill, retest], resets)).toEqual([fresh, otherRound, otherSubject, drill, retest]);
   });
   it("clears old answers once, without clearing a new attempt on later visits", () => {
     localStorage.clear();

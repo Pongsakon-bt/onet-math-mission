@@ -96,7 +96,7 @@ function StudentPage() {
       const weak = [...t].map(([topic, v]) => ({ topic, ...v, pct: Math.round((v.ok / v.n) * 100) }))
         .filter((x) => x.pct < 60).sort((a, b) => a.pct - b.pct || b.n - a.n).slice(0, 8);
       const topics = analyzeSubject(level, subject).topics.map((tp) => ({ topic: tp.topic, years: tp.years, skill: topicSkill(attempts, level, subject, tp.topic).skill }));
-      return { level, subject, list, strands, weak, topics };
+      return { level, subject, list, tests, strands, weak, topics };
     });
   }, [attempts]);
 
@@ -176,53 +176,61 @@ function StudentPage() {
               {shown.map((g) => (
                 <section key={g.level + g.subject} className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
                   <h2 className="font-display text-xl">{SUBJECT_NAMES[g.subject]} {LEVEL_NAMES[g.level]}</h2>
-                  <p className="text-sm text-muted-foreground">ครั้งแรก → ล่าสุด (ร้อยละตอบถูก ไม่รวมการฝึก)</p>
-                  <div className="mt-3 space-y-3">
-                    {g.strands.map((s) => (
-                      <div key={s.n}>
-                        <div className="flex justify-between gap-2 text-sm">
-                          <span className="font-semibold">{s.n}</span>
-                          <span>{s.latest === undefined ? "ยังไม่มีข้อมูล" : <>{s.first ?? "–"}% → <b>{s.latest}%</b> ({levelOf(s.latest)})</>}</span>
-                        </div>
-                        <div className="mt-1 h-2 rounded-full bg-secondary"><div className={cn("h-2 rounded-full", tone(s.latest ?? 0))} style={{ width: `${s.latest === undefined ? 0 : Math.max(s.latest, 2)}%` }} /></div>
-                      </div>
-                    ))}
-                  </div>
-                  {(() => {
-                    const passed = g.topics.filter((x) => isPassed(x.skill));
-                    const stuck = g.topics.filter((x) => x.skill !== null && !isPassed(x.skill)).sort((a, b) => a.skill! - b.skill!);
-                    const nx = nextTopic(g.topics);
-                    return (
-                      <div className="mt-4 rounded-xl bg-secondary/60 p-3">
-                        <p className="text-sm font-semibold">ผ่านแล้ว {passed.length}/{g.topics.length} เรื่อง <span className="font-normal text-muted-foreground">(สกิล ≥ 75)</span></p>
-                        <div className="mt-1 h-2 rounded-full bg-card"><div className="h-2 rounded-full bg-primary" style={{ width: `${(passed.length / Math.max(1, g.topics.length)) * 100}%` }} /></div>
-                        {stuck.length > 0 && <>
-                          <p className="mt-2 text-sm font-semibold">ยังติดอยู่ ({stuck.length} เรื่อง)</p>
-                          <div className="mt-1 flex flex-wrap gap-1.5">
-                            {stuck.map((x) => <span key={x.topic} className="inline-flex items-center gap-1 rounded-full bg-card px-2 py-0.5 text-xs">{x.topic} · {x.skill} <StatusPill skill={x.skill} /></span>)}
+                  {g.tests.length ? <>
+                    <p className="text-sm text-muted-foreground">ผลสอบครั้งแรก → ล่าสุด (PRE O-NET และข้อสอบเต็มชุด ไม่รวมการฝึก)</p>
+                    <div className="mt-3 space-y-3">
+                      {g.strands.map((s) => (
+                        <div key={s.n}>
+                          <div className="flex justify-between gap-2 text-sm">
+                            <span className="font-semibold">{s.n}</span>
+                            <span>{s.latest === undefined ? "ยังไม่มีข้อมูล" : <>{s.first ?? "–"}% → <b>{s.latest}%</b> ({levelOf(s.latest)})</>}</span>
                           </div>
-                        </>}
-                        {nx && <p className="mt-2 text-xs text-muted-foreground">เรื่องถัดไปที่ควรติว: <b>{nx.topic}</b></p>}
-                      </div>
-                    );
-                  })()}
-                  {g.weak.length > 0 && (
-                    <div className="mt-4">
-                      <p className="text-sm font-semibold">หัวข้อที่ควรเสริม</p>
-                      <div className="mt-1 flex flex-wrap gap-1.5">
-                        {g.weak.map((w) => <span key={w.topic} className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs">{w.topic} · ถูก {w.ok}/{w.n}</span>)}
-                      </div>
+                          <div className="mt-1 h-2 rounded-full bg-secondary"><div className={cn("h-2 rounded-full", tone(s.latest ?? 0))} style={{ width: `${s.latest === undefined ? 0 : Math.max(s.latest, 2)}%` }} /></div>
+                        </div>
+                      ))}
                     </div>
-                  )}
-                  <div className="mt-4 divide-y divide-border text-sm">
-                    {[...g.list].reverse().map((a) => (
-                      <div key={a.id} className="flex items-center gap-3 py-2">
-                        <span className="w-24 shrink-0 rounded-full bg-secondary px-2 py-0.5 text-center text-xs">{KIND[a.kind]}</span>
-                        <span className="min-w-0 flex-1 truncate">{a.label}</span>
-                        <span className="shrink-0 font-semibold">{pctOf(a.items)}%</span>
-                        <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">{a.ms ? `${Math.round(a.ms / 60000)} นาที · ` : ""}{new Date(a.at).toLocaleDateString("th-TH")}</span>
+                    {(() => {
+                      const passed = g.topics.filter((x) => isPassed(x.skill));
+                      const stuck = g.topics.filter((x) => x.skill !== null && !isPassed(x.skill)).sort((a, b) => a.skill! - b.skill!);
+                      const nx = nextTopic(g.topics);
+                      return (
+                        <div className="mt-4 rounded-xl bg-secondary/60 p-3">
+                          <p className="text-sm font-semibold">ผ่านแล้ว {passed.length}/{g.topics.length} เรื่อง <span className="font-normal text-muted-foreground">(สกิล ≥ 75)</span></p>
+                          <div className="mt-1 h-2 rounded-full bg-card"><div className="h-2 rounded-full bg-primary" style={{ width: `${(passed.length / Math.max(1, g.topics.length)) * 100}%` }} /></div>
+                          {stuck.length > 0 && <>
+                            <p className="mt-2 text-sm font-semibold">ยังติดอยู่ ({stuck.length} เรื่อง)</p>
+                            <div className="mt-1 flex flex-wrap gap-1.5">
+                              {stuck.map((x) => <span key={x.topic} className="inline-flex items-center gap-1 rounded-full bg-card px-2 py-0.5 text-xs">{x.topic} · {x.skill} <StatusPill skill={x.skill} /></span>)}
+                            </div>
+                          </>}
+                          {nx && <p className="mt-2 text-xs text-muted-foreground">เรื่องถัดไปที่ควรติว: <b>{nx.topic}</b></p>}
+                        </div>
+                      );
+                    })()}
+                    {g.weak.length > 0 && (
+                      <div className="mt-4">
+                        <p className="text-sm font-semibold">หัวข้อที่ควรเสริม</p>
+                        <div className="mt-1 flex flex-wrap gap-1.5">
+                          {g.weak.map((w) => <span key={w.topic} className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs">{w.topic} · ถูก {w.ok}/{w.n}</span>)}
+                        </div>
                       </div>
-                    ))}
+                    )}
+                  </> : <div className="mt-3 rounded-xl border border-border bg-secondary/50 p-4">
+                    <p className="font-semibold">ไม่มีผล PRE O-NET หรือข้อสอบเต็มชุดในวิชานี้</p>
+                    <p className="mt-1 text-sm text-muted-foreground">ผล PRE ที่ครูรีเซ็ตถูกนำออกแล้ว ด้านล่างเป็นเฉพาะผลฝึกและสอบซ้ำเดิมที่ไม่ได้ลบ</p>
+                  </div>}
+                  <div className="mt-4">
+                    <p className="mb-1 text-sm font-semibold">{g.tests.length ? "ประวัติผลสอบและการฝึก" : "ผลการฝึกและสอบซ้ำที่ยังคงอยู่"}</p>
+                    <div className="divide-y divide-border text-sm">
+                      {[...g.list].reverse().map((a) => (
+                        <div key={a.id} className="flex items-center gap-3 py-2">
+                          <span className="w-24 shrink-0 rounded-full bg-secondary px-2 py-0.5 text-center text-xs">{KIND[a.kind]}</span>
+                          <span className="min-w-0 flex-1 truncate">{a.label}</span>
+                          <span className="shrink-0 font-semibold">{pctOf(a.items)}%</span>
+                          <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">{a.ms ? `${Math.round(a.ms / 60000)} นาที · ` : ""}{new Date(a.at).toLocaleDateString("th-TH")}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </section>
               ))}
