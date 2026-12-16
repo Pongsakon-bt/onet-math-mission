@@ -6,6 +6,7 @@ import { FileCheck2, Smartphone, Target, School, Lightbulb, TrendingUp } from "l
 import { SUBJECTS } from "@/components/subject-ui";
 import { OnetCountdown } from "@/components/OnetCountdown";
 import { IntroVideo } from "@/components/IntroVideo";
+import { HomeUpdates } from "@/components/HomeUpdates";
 import { useAccount } from "@/lib/session";
 
 export const Route = createFileRoute("/")({
@@ -63,7 +64,12 @@ function Index() {
               <span key={s.key} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold text-primary-foreground ${s.color}`}><s.icon className="h-4 w-4" />{s.name}</span>
             ))}
           </div>
-          {!signedIn && <IntroVideo />}
+          {!signedIn && (
+            <>
+              <HomeUpdates />
+              <IntroVideo />
+            </>
+          )}
           <OnetCountdown />
         </section>
 
@@ -127,6 +133,7 @@ function Index() {
           <section className="mt-12">
             <h2 className="font-display text-2xl sm:text-3xl">วิดีโอแนะนำการใช้งาน</h2>
             <p className="mt-1 text-sm text-muted-foreground">ทวนขั้นตอนการใช้งานครังเดียว ครบใน 2 นาที</p>
+            <HomeUpdates />
             <IntroVideo />
           </section>
         )}

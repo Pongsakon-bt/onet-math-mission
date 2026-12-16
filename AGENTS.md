@@ -62,3 +62,4 @@ use the editor.
 - Build shared drill URLs through share-url.ts using the public deployment origin, never window.location.origin; editor and preview origins require project access and cannot be shared with guests.
 - Feedback uses authenticated sender functions and private per-user image paths; admin list/status functions stay in admin.functions.ts behind the existing role check, so school-scoped access is unchanged.
 - Admin school activity derives first signup from profile dates and uses Thailand Monday boundaries for weekly filters, distinguishing new schools from new users in existing schools.
+- Homepage update history is shared by signed-out and signed-in video sections through HomeUpdates, so both states show the same six milestones.
