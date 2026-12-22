@@ -274,19 +274,112 @@ div.min-h-screen {
   box-shadow: var(--shadow-auth);
 }
 
-/* Print-to-PDF reports: unclip full-height shells, hide controls and sections not in the current report. */
-@media print {
-  @page { size: A4; margin: 12mm; }
-  html, body { background: white !important; }
-  .h-dvh { height: auto !important; }
-  .overflow-hidden, .overflow-y-auto, .overflow-x-auto { overflow: visible !important; }
-  .no-print, [data-sonner-toaster] { display: none !important; }
-  body[data-report="school"] .rep-subject, body[data-report="subject"] .rep-school { display: none !important; }
-  tr, .print-keep { break-inside: avoid; }
-  body, body * { background-image: none !important; }
-  header.sticky { display: none !important; }
-  .shadow-paper { box-shadow: none !important; }
-  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+/* Print-to-PDF reports: executive A4 layout showing ONLY the active .print-report-sheet. */
+.print-only,
+.print-report-sheet {
+  display: none;
 }
-.print-only { display: none; }
-@media print { .print-only { display: block; } }
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm 12mm 14mm 12mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-family: "Sarabun", sans-serif !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .h-dvh {
+    height: auto !important;
+  }
+
+  .overflow-hidden,
+  .overflow-y-auto,
+  .overflow-x-auto {
+    overflow: visible !important;
+  }
+
+  .no-print,
+  [data-sonner-toaster],
+  header.sticky,
+  aside,
+  nav {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block;
+  }
+
+  /* When a dedicated A4 report sheet is mounted under body, hide all app chrome and print ONLY that sheet. */
+  body[data-report="school"]:has(> .print-report-sheet[data-report-sheet="school"]) > *:not(.print-report-sheet[data-report-sheet="school"]),
+  body[data-report="subject"]:has(> .print-report-sheet[data-report-sheet="subject"]) > *:not(.print-report-sheet[data-report-sheet="subject"]),
+  body[data-report="student"]:has(> .print-report-sheet[data-report-sheet="student"]) > *:not(.print-report-sheet[data-report-sheet="student"]) {
+    display: none !important;
+  }
+
+  body[data-report="school"] .print-report-sheet[data-report-sheet="school"],
+  body[data-report="subject"] .print-report-sheet[data-report-sheet="subject"],
+  body[data-report="student"] .print-report-sheet[data-report-sheet="student"] {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 11px;
+    line-height: 1.45;
+  }
+
+  body[data-report="school"] .rep-subject,
+  body[data-report="subject"] .rep-school {
+    display: none !important;
+  }
+
+  .print-report-sheet table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .print-report-sheet thead {
+    display: table-header-group;
+  }
+
+  .print-report-sheet tfoot {
+    display: table-footer-group;
+  }
+
+  tr,
+  .print-keep,
+  .print-section,
+  .print-signature {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-page-break {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  body,
+  body * {
+    background-image: none !important;
+  }
+
+  .shadow-paper {
+    box-shadow: none !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

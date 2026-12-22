@@ -1,124 +1,183 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { FileDown, KeyRound, LogOut, Users } from "lucide-react";
-import { printReport } from "@/lib/print-report";
+import { BookOpen, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageShell } from "@/components/PageShell";
 import { supabase } from "@/integrations/supabase/client";
-import { useAccount, fromRow } from "@/lib/session";
+import { useAccount } from "@/lib/session";
 import { resetStudentPassword } from "@/lib/accounts.functions";
 import { teacherUpdateStudent } from "@/lib/classes.functions";
-import { SchoolPeople, type TPerson } from "@/components/teacher/ClassTools";
+import type { TPerson } from "@/components/teacher/ClassTools";
 import { classLabel, parseGrade } from "@/lib/assignments";
 import { MIN_PASSWORD } from "@/lib/account-id";
 import { SUBJECT_NAMES, type Level } from "@/data/catalog";
 import type { Subject } from "@/data/exam-types";
-import { strandsFor } from "@/data/strands";
-import { levelOf } from "@/lib/progress";
 import {
-  attemptItemsPct as pct,
-  computeSchoolOverviewStats,
+  TEACHER_LEVELS,
+  TEACHER_SUBJECTS,
   filterActiveSchoolData,
-  matchesRoomFilter,
-  studentSubjectExamSummary,
   type TeacherAttemptRow as Row,
   type TeacherStudent as Student,
 } from "@/lib/teacher-stats";
 import { cn } from "@/lib/utils";
 import { TutoringPlanner } from "@/components/teacher/TutoringPlanner";
 import { LearningLinks } from "@/components/LearningLinks";
-import { AnnualResults } from "@/components/AnnualResults";
+import { TeacherMobileNav, TeacherSidebar, type TeacherTab } from "@/components/teacher/TeacherNav";
+import { OverviewPanel } from "@/components/teacher/OverviewPanel";
+import { SubjectPanel } from "@/components/teacher/SubjectPanel";
+import { StudentsPanel } from "@/components/teacher/StudentsPanel";
+import { EssaysPanel, type TeacherEssayRow } from "@/components/teacher/EssaysPanel";
+import { StaffPanel } from "@/components/teacher/StaffPanel";
+import { ReportsPanel } from "@/components/teacher/ReportsPanel";
 
 export const Route = createFileRoute("/_authenticated/teacher")({
   head: () => {
-    const title = "หน้าครู · ความคืบหน้านักเรียน · PRE O-NET";
-    const description = "ครูดูความคืบหน้าและผลวิเคราะห์ของนักเรียนทุกคนในโรงเรียน";
-    return { meta: [
-      { title }, { name: "description", content: description },
-      { property: "og:title", content: title }, { property: "og:description", content: description },
-      { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
-    ] };
+    const title = "หน้าครู · แดชบอร์ดโรงเรียน · PRE O-NET";
+    const description = "แดชบอร์ดครู 8 หมวด ติดตามผลสอบ วิเคราะห์รายวิชา ตรวจข้อเขียน และออกรายงาน PDF";
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary" },
+      ],
+    };
   },
   component: TeacherPage,
 });
 
-const LEVELS: Level[] = ["p6", "m3"];
 const LEVEL_NAMES: Record<Level, string> = { p6: "ป.6", m3: "ม.3" };
-const SUBJECTS = Object.keys(SUBJECT_NAMES) as Subject[];
-const tone = (p: number) => (p < 50 ? "bg-destructive" : p < 75 ? "bg-highlight-strong" : "bg-primary");
+const SUBJ_DOT: Record<Subject, string> = {
+  math: "bg-subj-math",
+  thai: "bg-subj-thai",
+  eng: "bg-subj-eng",
+  sci: "bg-subj-sci",
+};
+
+type SchoolMeta = {
+  amphoe: string | null;
+  province: string | null;
+  area: string | null;
+  opened: string | null;
+  teachers: number;
+};
 
 function TeacherPage() {
   const acc = useAccount();
   const navigate = useNavigate();
+  const [tab, setTab] = useState<TeacherTab>("overview");
   const [students, setStudents] = useState<Student[]>([]);
   const [rows, setRows] = useState<Row[]>([]);
-  const [pending, setPending] = useState<Map<string, number>>(new Map());
+  const [essays, setEssays] = useState<TeacherEssayRow[]>([]);
+  const [teachers, setTeachers] = useState<TPerson[]>([]);
+  const [school, setSchool] = useState<SchoolMeta | null>(null);
   const [level, setLevel] = useState<Level>("p6");
   const [subject, setSubject] = useState<Subject>("math");
-  const [teachers, setTeachers] = useState<TPerson[]>([]);
   const [room, setRoom] = useState<string>("all");
   const [tick, setTick] = useState(0);
-  const [school, setSchool] = useState<{ amphoe: string | null; province: string | null; area: string | null; opened: string | null; teachers: number } | null>(null);
 
   useEffect(() => {
     if (!acc || acc.role !== "teacher") return;
+    let alive = true;
     (async () => {
-      const [{ data: profs }, { data: roles }, { data: att }] = await Promise.all([
-        supabase.from("profiles").select("id, first_name, last_name, created_at, grade, room, active").eq("school_code", acc.school),
-        supabase.from("user_roles").select("user_id, role").eq("role", "student"),
-        supabase.from("attempts").select("id, ms, user_id, kind, level, subject, label, at, items").order("at", { ascending: true }).limit(5000),
-      ]);
-      const sids = new Set((roles ?? []).map((r) => r.user_id));
-      setStudents((profs ?? []).filter((p) => sids.has(p.id)).map((p) => ({ id: p.id, first: p.first_name, last: p.last_name, created: p.created_at, grade: p.grade, room: p.room, active: p.active })));
-      setRows(((att ?? []) as unknown as Row[]).filter((r) => sids.has(r.user_id)));
-      const { data: es } = await supabase.from("essay_answers").select("user_id").is("score", null);
-      const m = new Map<string, number>();
-      for (const e of es ?? []) m.set(e.user_id, (m.get(e.user_id) ?? 0) + 1);
-      setPending(m);
-      const [{ data: sc }, { data: site }, { data: tr }] = await Promise.all([
-        supabase.from("schools").select("amphoe, province, area").eq("code", acc.school).maybeSingle(),
-        supabase.from("school_sites").select("opened_at").eq("code", acc.school).maybeSingle(),
+      const [
+        { data: profs },
+        { data: studentRoles },
+        { data: teacherRoles },
+        { data: att },
+        { data: es },
+        { data: sc },
+        { data: site },
+      ] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select("id, first_name, last_name, created_at, grade, room, active")
+          .eq("school_code", acc.school),
+        supabase.from("user_roles").select("user_id").eq("role", "student"),
         supabase.from("user_roles").select("user_id").eq("role", "teacher"),
+        supabase
+          .from("attempts")
+          .select("id, ms, user_id, kind, level, subject, label, at, items")
+          .order("at", { ascending: true })
+          .limit(5000),
+        supabase
+          .from("essay_answers")
+          .select(
+            "attempt_id, qid, user_id, no, prompt, max_points, answer, score, comment, created_at, ai_score, ai_feedback",
+          )
+          .order("created_at", { ascending: false })
+          .limit(2000),
+        supabase
+          .from("schools")
+          .select("amphoe, province, area")
+          .eq("code", acc.school)
+          .maybeSingle(),
+        supabase.from("school_sites").select("opened_at").eq("code", acc.school).maybeSingle(),
       ]);
-      const tids = new Set((tr ?? []).map((r) => r.user_id));
-      setTeachers((profs ?? []).filter((p) => tids.has(p.id)).map((p) => ({ id: p.id, first: p.first_name, last: p.last_name })));
-      setSchool({ amphoe: sc?.amphoe ?? null, province: sc?.province ?? null, area: sc?.area ?? null, opened: site?.opened_at ?? null,
-        teachers: (profs ?? []).filter((p) => tids.has(p.id)).length });
+
+      if (!alive) return;
+      const sids = new Set((studentRoles ?? []).map((r) => r.user_id));
+      const tids = new Set((teacherRoles ?? []).map((r) => r.user_id));
+
+      setStudents(
+        (profs ?? [])
+          .filter((p) => sids.has(p.id))
+          .map((p) => ({
+            id: p.id,
+            first: p.first_name,
+            last: p.last_name,
+            created: p.created_at,
+            grade: p.grade,
+            room: p.room,
+            active: p.active,
+          })),
+      );
+      setRows(((att ?? []) as unknown as Row[]).filter((r) => sids.has(r.user_id)));
+      setEssays(((es ?? []) as unknown as TeacherEssayRow[]).filter((e) => sids.has(e.user_id)));
+      const teacherList = (profs ?? [])
+        .filter((p) => tids.has(p.id))
+        .map((p) => ({ id: p.id, first: p.first_name, last: p.last_name }));
+      setTeachers(teacherList);
+      setSchool({
+        amphoe: sc?.amphoe ?? null,
+        province: sc?.province ?? null,
+        area: sc?.area ?? null,
+        opened: site?.opened_at ?? null,
+        teachers: teacherList.length,
+      });
     })();
+    return () => {
+      alive = false;
+    };
   }, [acc, tick]);
 
-  const { activeStudents, activeRows } = useMemo(() => filterActiveSchoolData(students, rows), [students, rows]);
+  const { activeIds } = useMemo(() => filterActiveSchoolData(students, rows), [students, rows]);
 
-  const view = useMemo(() => {
-    const scopedActive = activeStudents.filter((s) => matchesRoomFilter(s, room));
-    const scopedActiveIds = new Set(scopedActive.map((s) => s.id));
-    const scopedRows = activeRows.filter((r) => scopedActiveIds.has(r.user_id));
-    const sel = scopedRows.filter((r) => r.level === level && r.subject === subject);
-    const strands = strandsFor(subject).map((s) => {
-      const items = sel.flatMap((r) => r.items.filter((i) => i.strand === s));
-      return { name: s, n: items.length, pct: pct(items) };
-    });
-    const per = students
-      .filter((s) => matchesRoomFilter(s, room))
-      .map((s) => {
-        const mine = rows.filter((r) => r.user_id === s.id);
-        const mineSel = mine.filter((r) => r.level === level && r.subject === subject);
-        const summary = studentSubjectExamSummary(mineSel);
-        return { ...s, count: mine.length, lastAt: mine[mine.length - 1]?.at, ...summary };
-      })
-      .sort((a, b) => Number(b.active) - Number(a.active) || (a.lastPct ?? 101) - (b.lastPct ?? 101));
-    return {
-      strands,
-      per,
-      scopedRows,
-      scopedStudentCount: scopedActive.length,
-      active: new Set(sel.map((r) => r.user_id)).size,
-    };
-  }, [rows, students, activeStudents, activeRows, level, subject, room]);
-  const rooms = useMemo(
-    () => [...new Set([...activeStudents.map((s) => classLabel(s.grade, s.room)), ...(room === "all" ? [] : [room])])].sort((a, b) => a.localeCompare(b, "th")),
-    [activeStudents, room],
-  );
+  const pending = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const e of essays) {
+      if (e.score === null) {
+        m.set(e.user_id, (m.get(e.user_id) ?? 0) + 1);
+      }
+    }
+    return m;
+  }, [essays]);
+
+  const activePendingCount = useMemo(() => {
+    let total = 0;
+    for (const [uid, count] of pending.entries()) {
+      if (activeIds.has(uid)) total += count;
+    }
+    return total;
+  }, [pending, activeIds]);
+
+  const handleEssaySaved = (updated: TeacherEssayRow) => {
+    setEssays((list) =>
+      list.map((e) => (e.attempt_id === updated.attempt_id && e.qid === updated.qid ? updated : e)),
+    );
+  };
 
   const reset = async (s: Student) => {
     const pw = window.prompt(`ตั้งรหัสผ่านใหม่ให้ ${s.first} ${s.last} (อย่างน้อย ${MIN_PASSWORD} ตัว)`);
@@ -126,200 +185,264 @@ function TeacherPage() {
     const res = await resetStudentPassword({ data: { studentId: s.id, password: pw } });
     window.alert(res.ok ? "ตั้งรหัสผ่านใหม่แล้ว แจ้งนักเรียนได้เลย" : res.error);
   };
+
   const move = async (s: Student) => {
-    const v = window.prompt(`ย้ายห้อง ${s.first} ${s.last} — พิมพ์ชั้น/ห้อง เช่น ป.4/2 หรือ ม.1/1`, classLabel(s.grade, s.room));
+    const v = window.prompt(
+      `ย้ายห้อง ${s.first} ${s.last} — พิมพ์ชั้น/ห้อง เช่น ป.4/2 หรือ ม.1/1`,
+      classLabel(s.grade, s.room),
+    );
     if (!v) return;
     const [g, r] = v.trim().split("/");
     const gc = parseGrade(g ?? "");
     if (!gc) return window.alert("รูปแบบไม่ถูกต้อง ตัวอย่าง: ป.6/2 หรือ ม.1/3");
-    const res = await teacherUpdateStudent({ data: { studentId: s.id, grade: gc, room: (r ?? "").trim() } });
+    const res = await teacherUpdateStudent({
+      data: { studentId: s.id, grade: gc, room: (r ?? "").trim() },
+    });
     if (!res.ok) return window.alert(res.error);
     setTick((t) => t + 1);
   };
+
   const toggleActive = async (s: Student) => {
-    if (!window.confirm(s.active ? `ปิดบัญชี ${s.first} ${s.last}? นักเรียนจะเข้าสู่ระบบไม่ได้ แต่ผลสอบยังเก็บไว้` : `เปิดบัญชี ${s.first} ${s.last} อีกครั้ง?`)) return;
+    if (
+      !window.confirm(
+        s.active
+          ? `ปิดบัญชี ${s.first} ${s.last}? นักเรียนจะเข้าสู่ระบบไม่ได้ แต่ผลสอบยังเก็บไว้`
+          : `เปิดบัญชี ${s.first} ${s.last} อีกครั้ง?`,
+      )
+    )
+      return;
     const res = await teacherUpdateStudent({ data: { studentId: s.id, active: !s.active } });
     if (!res.ok) return window.alert(res.error);
     setTick((t) => t + 1);
   };
-  const signOut = async () => { await supabase.auth.signOut(); navigate({ to: "/login", replace: true }); };
 
-  if (acc === undefined) return <PageShell title="หน้าครู"><div className="flex flex-1 items-center justify-center text-muted-foreground">กำลังโหลด...</div></PageShell>;
-  if (!acc || acc.role !== "teacher") return (
-    <PageShell title="หน้าครู">
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-        <p>หน้านี้สำหรับครู กรุณาเข้าสู่ระบบด้วยบัญชีครู</p>
-        <Button asChild><Link to="/login">เข้าสู่ระบบ</Link></Button>
-      </div>
-    </PageShell>
-  );
+  const signOut = async () => {
+    await supabase.auth.signOut();
+    navigate({ to: "/login", replace: true });
+  };
+
+  if (acc === undefined) {
+    return (
+      <PageShell title="หน้าครู">
+        <div className="flex flex-1 items-center justify-center text-muted-foreground">
+          กำลังโหลด...
+        </div>
+      </PageShell>
+    );
+  }
+
+  if (!acc || acc.role !== "teacher") {
+    return (
+      <PageShell title="หน้าครู">
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+          <p>หน้านี้สำหรับครู กรุณาเข้าสู่ระบบด้วยบัญชีครู</p>
+          <Button asChild>
+            <Link to="/login">เข้าสู่ระบบ</Link>
+          </Button>
+        </div>
+      </PageShell>
+    );
+  }
+
+  const teacherFullName = `${acc.first} ${acc.last}`;
 
   return (
     <PageShell title="หน้าครู" sub={`โรงเรียน${acc.schoolName}`} navigation level={level}>
-      <main className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-5xl space-y-4 px-3 py-4 sm:px-4 sm:py-6">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <h1 className="font-display text-xl">สวัสดี ครู{acc.first} {acc.last}</h1>
-            </div>
-            <div className="no-print flex flex-wrap gap-2">
-              <Button size="sm" onClick={() => printReport("school", `รายงานโรงเรียน${acc.schoolName}`)}><FileDown /> PDF รายโรงเรียน</Button>
-              <Button variant="outline" size="sm" onClick={signOut}><LogOut /> ออกจากระบบ</Button>
-            </div>
-          </div>
-          <p className="print-only text-xs text-muted-foreground">พิมพ์เมื่อ {new Date().toLocaleString("th-TH", { dateStyle: "long", timeStyle: "short" })} · COOL QUIZ : O-NET</p>
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <TeacherSidebar
+          activeTab={tab}
+          onSelect={setTab}
+          pendingEssays={activePendingCount}
+          teacherName={teacherFullName}
+          schoolName={acc.schoolName}
+          onSignOut={() => void signOut()}
+        />
 
-          <div className="rep-school">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <TeacherMobileNav
+            activeTab={tab}
+            onSelect={setTab}
+            pendingEssays={activePendingCount}
+            onSignOut={() => void signOut()}
+          />
 
-          <SchoolOverview acc={acc} school={school} students={students} rows={rows} pending={pending}
-            onPick={(l, sub) => { setLevel(l); setSubject(sub); }} />
-          </div>
+          <main className="min-h-0 flex-1 overflow-y-auto">
+            <div className="mx-auto max-w-5xl px-3 py-4 sm:px-5 sm:py-6">
+              {tab === "overview" && (
+                <OverviewPanel
+                  schoolCode={acc.school}
+                  schoolName={acc.schoolName}
+                  school={school}
+                  teachersCount={teachers.length}
+                  students={students}
+                  rows={rows}
+                  pending={pending}
+                  onPickSubject={(l, s) => {
+                    setLevel(l);
+                    setSubject(s);
+                    setRoom("all");
+                    setTab("subject");
+                  }}
+                  onOpenEssays={() => setTab("essays")}
+                  onSelectRoom={(r, l) => {
+                    setLevel(l);
+                    setRoom(r);
+                    setTab("students");
+                  }}
+                />
+              )}
 
-          <SchoolPeople teachers={teachers} students={students} rows={rows} />
-          <TutoringPlanner />
+              {tab === "subject" && (
+                <SubjectPanel
+                  students={students}
+                  rows={rows}
+                  level={level}
+                  subject={subject}
+                  room={room}
+                  onChangeLevel={setLevel}
+                  onChangeSubject={setSubject}
+                  onChangeRoom={setRoom}
+                  onOpenReports={() => setTab("reports")}
+                />
+              )}
 
-          <div className="rep-subject space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-            <h2 className="font-display text-xl">รายละเอียด {SUBJECT_NAMES[subject]} {LEVEL_NAMES[level]}</h2>
-            <Button size="sm" variant="outline" className="no-print" onClick={() => printReport("subject", `รายงาน${SUBJECT_NAMES[subject]} ${LEVEL_NAMES[level]} ${acc.schoolName}`)}><FileDown /> PDF รายวิชานี้</Button>
-          </div>
-          <div className="grid grid-cols-3 gap-3">
-            <Stat label={room === "all" ? "นักเรียนที่ใช้งาน" : `นักเรียนห้อง ${room}`} value={view.scopedStudentCount} />
-            <Stat label="ทำข้อสอบทั้งหมด" value={view.scopedRows.length} />
-            <Stat label={`ทำ${SUBJECT_NAMES[subject]} ${LEVEL_NAMES[level]}`} value={`${view.active} คน`} />
-          </div>
+              {tab === "students" && (
+                <StudentsPanel
+                  schoolCode={acc.school}
+                  students={students}
+                  rows={rows}
+                  pending={pending}
+                  level={level}
+                  room={room}
+                  onChangeLevel={setLevel}
+                  onChangeRoom={setRoom}
+                  onResetPassword={(s) => void reset(s)}
+                  onMoveRoom={(s) => void move(s)}
+                  onToggleActive={(s) => void toggleActive(s)}
+                />
+              )}
 
-          <div className="no-print flex flex-wrap gap-2">
-            {LEVELS.map((l) => <Pill key={l} on={l === level} onClick={() => setLevel(l)}>{LEVEL_NAMES[l]}</Pill>)}
-            <span className="mx-1 w-px bg-border" />
-            {SUBJECTS.map((s) => <Pill key={s} on={s === subject} onClick={() => setSubject(s)}>{SUBJECT_NAMES[s]}</Pill>)}
-          </div>
-          <div className="no-print flex flex-wrap items-center gap-2">
-            <span className="text-sm text-muted-foreground">ห้อง:</span>
-            <Pill on={room === "all"} onClick={() => setRoom("all")}>ทั้งโรงเรียน</Pill>
-            {rooms.map((r) => <Pill key={r} on={r === room} onClick={() => setRoom(r)}>{r}</Pill>)}
-          </div>
+              {tab === "essays" && (
+                <EssaysPanel
+                  students={students}
+                  rows={rows}
+                  essays={essays}
+                  onEssaySaved={handleEssaySaved}
+                />
+              )}
 
-          <AnnualResults attempts={view.scopedRows.map(fromRow)} level={level} subject={subject} teacher />
-          <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
-            <h2 className="font-display text-xl">ภาพรวมโรงเรียนรายสาระ</h2>
-            <p className="text-sm text-muted-foreground">ร้อยละตอบถูกจากทุกครั้งที่นักเรียนทำ (วัดพื้นฐาน ฝึก สอบซ้ำ ข้อสอบเต็มชุด)</p>
-            <div className="mt-3 space-y-3">
-              {view.strands.map((s) => (
-                <div key={s.name}>
-                  <div className="flex justify-between gap-2 text-sm"><span className="font-semibold">{s.name}</span><span>{s.n ? `${s.pct}% (${levelOf(s.pct)}) · ${s.n} ข้อ` : "ยังไม่มีข้อมูล"}</span></div>
-                  <div className="mt-1 h-2 rounded-full bg-secondary"><div className={cn("h-2 rounded-full", tone(s.pct))} style={{ width: `${s.n ? Math.max(s.pct, 2) : 0}%` }} /></div>
+              {tab === "tutoring" && (
+                <div className="space-y-4">
+                  <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
+                    <h1 className="flex items-center gap-2 font-display text-xl sm:text-2xl">
+                      <CalendarDays className="h-5 w-5 text-primary" /> แผนการติวและตารางติว
+                    </h1>
+                    <p className="mt-0.5 text-sm text-muted-foreground">
+                      จัดตารางติว O-NET รายสัปดาห์อัตโนมัติตามปฏิทินสอบและหัวข้อหลักสูตร
+                    </p>
+                  </section>
+                  <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-paper">
+                    <TutoringPlanner />
+                  </div>
                 </div>
-              ))}
-            </div>
-          </section>
-          <div className="no-print"><LearningLinks level={level} subject={subject} /></div>
+              )}
 
-          <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
-            <h2 className="flex items-center gap-2 font-display text-xl"><Users className="h-5 w-5" /> นักเรียน</h2>
-            <p className="text-sm text-muted-foreground">กดชื่อเพื่อดูผลรายคนและตรวจข้อเขียน · เรียงจากคะแนนล่าสุดน้อยไปมาก ({SUBJECT_NAMES[subject]} {LEVEL_NAMES[level]})</p>
-            {!students.length ? <p className="mt-3">ยังไม่มีนักเรียนสมัคร ให้นักเรียนสมัครด้วยรหัสโรงเรียน <b>{acc.school}</b></p> : (
-              <div className="mt-3 overflow-x-auto">
-                <table className="w-full min-w-[760px] text-sm">
-                  <thead><tr className="text-left text-muted-foreground"><th className="py-1">ชื่อ</th><th>ห้อง</th><th>ทำวิชานี้</th><th>ครั้งแรก</th><th>ล่าสุด</th><th>ใช้งานล่าสุด</th><th></th></tr></thead>
-                  <tbody className="divide-y divide-border">
-                    {view.per.map((s) => (
-                      <tr key={s.id} className={cn(!s.active && "opacity-60")}>
-                        <td className="py-2 font-semibold"><Link to="/teacher/$studentId" params={{ studentId: s.id }} search={{ level, subject }} className="text-primary underline-offset-2 hover:underline">{s.first} {s.last}</Link>{pending.get(s.id) ? <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs font-normal">ข้อเขียนรอตรวจ {pending.get(s.id)}</span> : null}</td>
-                        <td className="whitespace-nowrap">{classLabel(s.grade, s.room)}{!s.active && <span className="ml-1 rounded-full bg-muted px-2 text-xs">ปิดบัญชี</span>}</td>
-                        <td>{s.tests} ครั้ง</td>
-                        <td>{s.firstPct === null ? "–" : `${s.firstPct}%`}</td>
-                        <td>{s.lastPct === null ? "–" : <b>{s.lastPct}% <span className="font-normal text-muted-foreground">({levelOf(s.lastPct)})</span></b>}</td>
-                        <td className="text-muted-foreground">{s.lastAt ? new Date(s.lastAt).toLocaleDateString("th-TH") : "–"}</td>
-                        <td className="no-print whitespace-nowrap text-right"><Button size="sm" variant="ghost" onClick={() => reset(s)}><KeyRound /> ตั้งรหัสใหม่</Button><Button size="sm" variant="ghost" onClick={() => move(s)}>ย้ายห้อง</Button><Button size="sm" variant="ghost" onClick={() => toggleActive(s)}>{s.active ? "ปิดบัญชี" : "เปิดบัญชี"}</Button></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-          </div>
+              {tab === "resources" && (
+                <div className="space-y-4">
+                  <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
+                    <h1 className="flex items-center gap-2 font-display text-xl sm:text-2xl">
+                      <BookOpen className="h-5 w-5 text-primary" /> แหล่งเรียนรู้รายเรื่อง
+                    </h1>
+                    <p className="mt-0.5 text-sm text-muted-foreground">
+                      จัดการลิงก์สื่อการเรียนรู้ของโรงเรียนได้สูงสุด 3 ช่องต่อหัวข้อ แยกตามระดับชั้นและรายวิชา
+                    </p>
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-1 rounded-full bg-secondary/70 p-1">
+                        {TEACHER_LEVELS.map((l) => (
+                          <button
+                            key={l}
+                            type="button"
+                            onClick={() => setLevel(l)}
+                            className={cn(
+                              "rounded-full px-3 py-1 text-xs font-semibold transition",
+                              l === level
+                                ? "bg-primary text-primary-foreground shadow-sm"
+                                : "text-foreground/80 hover:text-foreground",
+                            )}
+                          >
+                            {LEVEL_NAMES[l]}
+                          </button>
+                        ))}
+                      </div>
+                      <span className="hidden h-5 w-px bg-border sm:inline-block" aria-hidden />
+                      <div className="flex flex-wrap gap-1.5">
+                        {TEACHER_SUBJECTS.map((s) => (
+                          <button
+                            key={s}
+                            type="button"
+                            onClick={() => setSubject(s)}
+                            className={cn(
+                              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition",
+                              s === subject
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : "border-border bg-background hover:bg-secondary",
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                "h-2 w-2 rounded-full",
+                                s === subject ? "bg-primary-foreground" : SUBJ_DOT[s],
+                              )}
+                            />
+                            {SUBJECT_NAMES[s]}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </section>
+                  <LearningLinks level={level} subject={subject} />
+                </div>
+              )}
+
+              {tab === "staff" && (
+                <StaffPanel
+                  schoolCode={acc.school}
+                  schoolName={acc.schoolName}
+                  school={school}
+                  teachers={teachers}
+                  students={students}
+                  rows={rows}
+                  onSelectRoom={(r, l) => {
+                    setLevel(l);
+                    setRoom(r);
+                    setTab("students");
+                  }}
+                />
+              )}
+
+              {tab === "reports" && (
+                <ReportsPanel
+                  school={{
+                    code: acc.school,
+                    name: acc.schoolName,
+                    amphoe: school?.amphoe ?? null,
+                    province: school?.province ?? null,
+                    area: school?.area ?? null,
+                  }}
+                  teacherName={teacherFullName}
+                  teachers={teachers}
+                  students={students}
+                  rows={rows}
+                  pending={pending}
+                  initialLevel={level}
+                  initialSubject={subject}
+                  initialRoom={room}
+                />
+              )}
+            </div>
+          </main>
         </div>
-      </main>
+      </div>
     </PageShell>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string | number }) {
-  return <div className="rounded-xl bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="font-display text-2xl">{value}</p></div>;
-}
-function Pill({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
-  return <button onClick={onClick} className={cn("rounded-full border px-3 py-1 text-sm", on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card")}>{children}</button>;
-}
-
-const SUBJ_UI: Record<Subject, { bg: string; text: string }> = {
-  math: { bg: "bg-subj-math", text: "text-subj-math" }, thai: { bg: "bg-subj-thai", text: "text-subj-thai" },
-  eng: { bg: "bg-subj-eng", text: "text-subj-eng" }, sci: { bg: "bg-subj-sci", text: "text-subj-sci" },
-};
-
-/** School back office header: identity, headline numbers and a level × subject score grid. */
-function SchoolOverview({ acc, school, students, rows, pending, onPick }: {
-  acc: { school: string; schoolName: string };
-  school: { amphoe: string | null; province: string | null; area: string | null; opened: string | null; teachers: number } | null;
-  students: Student[]; rows: Row[]; pending: Map<string, number>; onPick: (l: Level, s: Subject) => void;
-}) {
-  const { activeStudentCount, inactiveCount, active7d, avgPre1, pendingCount, cell } = useMemo(
-    () => computeSchoolOverviewStats(students, rows, pending),
-    [students, rows, pending],
-  );
-  return (
-    <section className="space-y-3">
-      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-paper">
-        <div className="bg-primary p-4 text-primary-foreground sm:p-5">
-          <p className="text-xs opacity-80">แดชบอร์ดโรงเรียน · รหัส {acc.school}</p>
-          <h2 className="font-display text-2xl sm:text-3xl">โรงเรียน{acc.schoolName}</h2>
-          <p className="text-sm opacity-90">{school ? `อำเภอ${school.amphoe ?? "-"} จังหวัด${school.province ?? "-"}` : "…"}</p>
-          {school?.area && <p className="text-sm opacity-90">{school.area}</p>}
-        </div>
-        <div className="grid grid-cols-2 divide-border sm:grid-cols-5 sm:divide-x">
-          <Kpi label="ครูในระบบ" value={school?.teachers ?? "–"} />
-          <Kpi label={inactiveCount ? `นักเรียนที่ใช้งาน (ปิดบัญชี ${inactiveCount})` : "นักเรียนที่ใช้งาน"} value={activeStudentCount} />
-          <Kpi label="ใช้งาน 7 วันล่าสุด" value={`${active7d} คน`} />
-          <Kpi label="คะแนนเฉลี่ย PRE O-NET ครั้งที่ 1" value={avgPre1 !== null ? `${avgPre1}%` : "–"} />
-          <Kpi label="ข้อเขียนรอตรวจ" value={pendingCount} />
-        </div>
-        {school?.opened && <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">เปิดระบบโรงเรียนเมื่อ {new Date(school.opened).toLocaleDateString("th-TH", { dateStyle: "long" })}</p>}
-      </div>
-
-      <div className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-5">
-        <h2 className="font-display text-xl">คะแนนรายวิชา</h2>
-        <p className="text-sm text-muted-foreground">เฉลี่ย PRE O-NET ครั้งที่ 1 และผลล่าสุดของนักเรียน · แตะช่องเพื่อดูรายละเอียด</p>
-        <div className="mt-3 space-y-3">
-          {LEVELS.map((l) => (
-            <div key={l}>
-              <p className="mb-1.5 font-semibold">{LEVEL_NAMES[l]}</p>
-              <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-                {SUBJECTS.map((s) => {
-                  const c = cell(l, s);
-                  return (
-                    <button key={s} type="button" onClick={() => onPick(l, s)} className="rounded-xl border border-border p-3 text-left transition hover:bg-secondary">
-                      <p className={cn("text-sm font-semibold", SUBJ_UI[s].text)}>{SUBJECT_NAMES[s]}</p>
-                      <p className="font-display text-3xl leading-tight">{c.pre1 ?? "–"}{c.pre1 !== null && <span className="text-sm">%</span>}</p>
-                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-secondary"><div className={cn("h-full", SUBJ_UI[s].bg)} style={{ width: `${c.pre1 ?? 0}%` }} /></div>
-                      <p className="mt-1 text-xs text-muted-foreground">ทำครั้งที่ 1 แล้ว {c.n} คน · ล่าสุด {c.now ?? "–"}{c.now !== null && "%"}</p>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Kpi({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="p-3 sm:p-4">
-      <p className="font-display text-2xl">{value}</p>
-      <p className="text-xs text-muted-foreground">{label}</p>
-    </div>
   );
 }
