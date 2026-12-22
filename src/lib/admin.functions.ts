@@ -55,7 +55,7 @@ export const adminOverview = createServerFn({ method: "POST" })
       db.from("profiles").select("id, first_name, last_name, school_code, created_at").order("created_at", { ascending: false }).limit(5000),
       db.from("user_roles").select("user_id, role"),
       db.from("attempts").select("user_id, kind, level, subject, label, at, items").order("at", { ascending: false }).limit(5000),
-      db.from("essay_answers").select("attempt_id, qid, user_id, no, prompt, max_points, answer, score, comment, created_at").order("created_at", { ascending: false }).limit(2000),
+      db.from("essay_answers").select("attempt_id, qid, user_id, no, prompt, max_points, answer, score, comment, ai_score, ai_feedback, ai_status, ai_error, created_at").order("created_at", { ascending: false }).limit(2000),
     ]);
     const codes = [...new Set((profiles ?? []).map((p) => p.school_code))];
     const { data: schools } = codes.length

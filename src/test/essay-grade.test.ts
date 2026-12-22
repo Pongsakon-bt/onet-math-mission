@@ -5,6 +5,10 @@ describe("automatic essay grading", () => {
   it("shows AI score without teacher approval", () => {
     expect(effectiveEssayScore({ score: null, ai_score: 7.5 })).toBe(7.5);
   });
+  it("does not count AI-graded answers as awaiting review in admin reports", () => {
+    const rows = [{ score: null, ai_score: 7.5 }, { score: null, ai_score: 0 }, { score: 0, ai_score: null }, { score: null, ai_score: null }];
+    expect(rows.filter((row) => effectiveEssayScore(row) === null)).toHaveLength(1);
+  });
   it("retains teacher corrections including zero", () => {
     expect(effectiveEssayScore({ score: 0, ai_score: 7.5 })).toBe(0);
   });

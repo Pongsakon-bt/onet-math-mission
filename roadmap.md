@@ -1,4 +1,7 @@
 # Roadmap
+- [x] Registration and student/teacher/admin login password visibility: desktop/mobile browser verified independent toggles and preserved values.
+- [x] Admin pending essay count uses effective AI/teacher scores and displays AI feedback; mocked browser and 10 focused tests pass. Timed annual review now mounts shared EssayResults.
+- [ ] Finish signed-in timed annual AI review browser check; test session hit the PRE access gate and workspace credits ran out. No live AI grading or student data was changed.
 - [x] PRE1/PRE2: manual submit hidden until all questions/sub-items are answered; both 40-question rounds and mobile verified without uploading results, automatic complete color and unchanged exit tests verified.
 - [x] English speech: prioritize enhanced/native voices after loading, retain punctuation/dialogue pauses and silence blanks; coordinated stop/slow controls verified with instrumented browser and 6 tests. Audible quality cannot be verified here because the sandbox has no English voices; actual quality depends on the device.
 - [x] English post-exam study: 256 records, both levels/2565–2568, source passages/options/keys/reasons preserved, shared solution/result picker and existing speech controls; signed-in annual submission/reload/desktop/mobile verified; 9 focused tests pass.

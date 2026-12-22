@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/PasswordInput";
 import { PageShell } from "@/components/PageShell";
 import { AuthCard, Field, RolePicker } from "@/components/AccountForm";
 import { supabase } from "@/integrations/supabase/client";
@@ -64,14 +65,14 @@ function LoginPage() {
           {adminMode ? (<>
             <p className="font-semibold">เข้าสู่ระบบผู้ดูแลระบบ</p>
             <Field label="ชื่อผู้ใช้"><Input autoComplete="username" value={adm.user} onChange={(e) => setAdm({ ...adm, user: e.target.value })} /></Field>
-            <Field label="รหัสผ่าน"><Input type="password" autoComplete="current-password" value={adm.password} onChange={(e) => setAdm({ ...adm, password: e.target.value })} /></Field>
+            <Field label="รหัสผ่าน"><PasswordInput autoComplete="current-password" value={adm.password} onChange={(e) => setAdm({ ...adm, password: e.target.value })} /></Field>
           </>) : (<>
           <RolePicker role={role} onChange={setRole} />
           <div className="grid grid-cols-2 gap-3">
             <Field label="ชื่อ"><Input value={f.first} onChange={(e) => setF({ ...f, first: e.target.value })} /></Field>
             <Field label="นามสกุล"><Input value={f.last} onChange={(e) => setF({ ...f, last: e.target.value })} /></Field>
           </div>
-          <Field label="รหัสผ่าน"><Input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
+          <Field label="รหัสผ่าน"><PasswordInput autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
           </>)}
           {err && <p className="text-sm text-destructive">{err}</p>}
           <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? "กำลังเข้าสู่ระบบ..." : "เข้าสู่ระบบ"}</Button>

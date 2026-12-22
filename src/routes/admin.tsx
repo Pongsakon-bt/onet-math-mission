@@ -17,6 +17,7 @@ import { REGIONS, regionOf } from "@/data/thai-provinces";
 import { FeedbackInbox, useFeedbackInbox } from "@/components/admin/FeedbackInbox";
 import { firstJoined, inActivityWindow, type ActivityWindow } from "@/lib/admin-activity";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { effectiveEssayScore } from "@/lib/essay-grade";
 
 export const Route = createFileRoute("/admin")({
   ssr: false,
@@ -130,7 +131,7 @@ function AdminBody({ d, tab, setTab, school, setSchool, search, setSearch, refre
   const roleOf = useMemo(() => new Map(d.roles.map((r) => [r.user_id, r.role])), [d.roles]);
   const schoolName = useMemo(() => new Map(d.schools.map((s) => [s.code, s])), [d.schools]);
   const nameOf = useMemo(() => new Map(d.profiles.map((p) => [p.id, p])), [d.profiles]);
-  const pending = d.essays.filter((e) => e.score == null).length;
+  const pending = d.essays.filter((e) => effectiveEssayScore(e) === null).length;
   const feedback = useFeedbackInbox();
   const [schoolFilter, setSchoolFilter] = useState("all");
   const [schoolSearch, setSchoolSearch] = useState("");
@@ -394,6 +395,10 @@ function EssayCard({ e, who, school, onSaved }: {
       <div className="text-xs text-muted-foreground">{who ? `${who.first_name} ${who.last_name}` : "-"} · {school ?? "-"} · ข้อ {e.no} · เต็ม {e.max_points}</div>
       <p className="text-sm font-semibold">{e.prompt}</p>
       <p className="whitespace-pre-wrap rounded-lg bg-secondary p-3 text-sm">{e.answer || "(ไม่ได้ตอบ)"}</p>
+      <p className="text-sm font-semibold text-primary">{effectiveEssayScore(e) === null ? "ยังไม่มีคะแนน" : `${effectiveEssayScore(e)}/${e.max_points} คะแนน · ${e.score !== null ? "ครู/ผู้ดูแลระบบ" : "AI"}`}</p>
+      {e.ai_feedback && <p className="whitespace-pre-wrap text-sm">AI: {e.ai_feedback}</p>}
+      {e.ai_error && <p className="text-sm text-destructive">{e.ai_error}</p>}
+      <p className="text-xs text-muted-foreground">AI ตรวจอัตโนมัติเมื่อนักเรียนเปิดผลสอบ ครูหรือผู้ดูแลระบบสามารถตรวจทานและให้คะแนนทับได้</p>
       <div className="flex flex-wrap gap-2">
         <Input type="number" min={0} max={Number(e.max_points)} value={score} onChange={(x) => setScore(x.target.value)} className="h-9 w-24" placeholder="คะแนน" />
         <Input value={comment} onChange={(x) => setComment(x.target.value)} className="h-9 flex-1" placeholder="ความเห็น" />

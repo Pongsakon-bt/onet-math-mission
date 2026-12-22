@@ -12,6 +12,7 @@ import { loadAttempts, waitForAttemptUpload } from "@/lib/progress";
 import { annualPracticeSubmitted, finishAnnualRound, startAnnualPractice, type PracticeTime } from "@/lib/annual-practice";
 import { useAccount } from "@/lib/session";
 import { hasFullContentAccess } from "@/lib/access";
+import { EssayResults } from "@/components/EssayResults";
 
 export const Route = createFileRoute("/_authenticated/exam/$key")({
   loader: async ({ params }) => {
@@ -117,6 +118,9 @@ function ExamPage() {
     if (remain === 0) toast("หมดเวลา ส่งกระดาษคำตอบแล้ว");
   }, [remain, started, time]);
   const mmss = (n: number) => `${Math.floor(Math.abs(n) / 60)}:${String(Math.abs(n) % 60).padStart(2, "0")}`;
+  const finishedAttempt = time?.mock && time.end && time.attemptId ? loadAttempts().find((a) => a.id === time.attemptId) : undefined;
+  const objectiveScore = finishedAttempt?.items.reduce((sum, item) => sum + (item.correct ? item.points : 0), 0) ?? 0;
+  const objectiveMax = finishedAttempt?.items.reduce((sum, item) => sum + item.points, 0) ?? 0;
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background" style={subjectVars(exam.subject)}>
@@ -143,7 +147,8 @@ function ExamPage() {
           <Link to="/bank/$level/$subject" params={{ level: exam.level, subject: exam.subject }} className="font-semibold text-primary underline">ไปที่ PRE O-NET</Link>
         </div>
       ) : started ? (
-        <ExamRunner exam={exam} storageKey={key} onStatus={onStatus} practiceOnly={!time?.mock} mock={!!time?.mock && !time.end} timeUp={!!time?.mock && !time.end && remain <= 0} />
+        <ExamRunner exam={exam} storageKey={key} onStatus={onStatus} practiceOnly={!time?.mock} mock={!!time?.mock && !time.end} timeUp={!!time?.mock && !time.end && remain <= 0}
+          submittedContent={finishedAttempt && exam.questions.some((q) => q.type === "essay") ? <EssayResults key={finishedAttempt.id} attemptId={finishedAttempt.id} objectiveScore={objectiveScore} objectiveMax={objectiveMax} /> : undefined} />
       ) : (
         <ExamIntro exam={exam} onStart={start} resumable={false} practiceOnly onReview={reviewable ? () => setStarted(true) : undefined} />
       )}

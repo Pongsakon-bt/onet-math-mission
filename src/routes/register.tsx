@@ -3,6 +3,7 @@ import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/PasswordInput";
 import { PageShell } from "@/components/PageShell";
 import { AuthCard, Field, RolePicker, SchoolCodeField } from "@/components/AccountForm";
 import { supabase } from "@/integrations/supabase/client";
@@ -94,9 +95,9 @@ function RegisterPage() {
             </div>
           )}
           <Field label="รหัสผ่าน" hint={`อย่างน้อย ${MIN_PASSWORD} ตัว ใช้ตัวเลขล้วนได้`}>
-            <Input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+            <PasswordInput autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
           </Field>
-          <Field label="ยืนยันรหัสผ่าน"><Input type="password" value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} /></Field>
+          <Field label="ยืนยันรหัสผ่าน"><PasswordInput label="ยืนยันรหัสผ่าน" autoComplete="new-password" value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} /></Field>
           {err && <p className="text-sm text-destructive">{err}</p>}
           <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? "กำลังสมัคร..." : "สมัครใช้งาน"}</Button>
           <p className="text-center text-sm">มีบัญชีแล้ว? <Link to="/login" className="underline">เข้าสู่ระบบ</Link></p>

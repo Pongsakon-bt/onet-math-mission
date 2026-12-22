@@ -1,5 +1,5 @@
 import { subjectVars } from "@/components/subject-ui";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Lightbulb, RotateCcw, Check, X, Delete, SkipForward, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -18,7 +18,7 @@ import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, A
 
 type Answers = Record<string, unknown>;
 
-export function ExamRunner({ exam, storageKey, onStatus, mock, timeUp, practiceOnly, requireComplete = false }: { exam: Exam; storageKey: string; onStatus?: (submitted: boolean, answers: Record<string, unknown>, reason?: "exit") => void | Promise<void>; mock?: boolean; timeUp?: boolean; practiceOnly?: boolean; requireComplete?: boolean }) {
+export function ExamRunner({ exam, storageKey, onStatus, mock, timeUp, practiceOnly, requireComplete = false, submittedContent }: { exam: Exam; storageKey: string; onStatus?: (submitted: boolean, answers: Record<string, unknown>, reason?: "exit") => void | Promise<void>; mock?: boolean; timeUp?: boolean; practiceOnly?: boolean; requireComplete?: boolean; submittedContent?: ReactNode }) {
   const key = `exam-answers-${storageKey}`;
   const [answers, setAnswers] = useState<Answers>({});
   const [idx, setIdx] = useState(0);
@@ -136,6 +136,7 @@ export function ExamRunner({ exam, storageKey, onStatus, mock, timeUp, practiceO
             {q.type === "numeric" && <NumericInput q={q} value={(answers[q.id] as string) ?? ""} onChange={setAns} submitted={submitted} />}
             {q.type === "truefalse" && <TrueFalseInput q={q} value={(answers[q.id] as Record<string, boolean>) ?? {}} onChange={setAns} submitted={submitted} />}
             {submitted && exam.subject === "math" ? <MathSolution question={q} /> : submitted && exam.subject === "thai" ? <ThaiSolution question={q} /> : submitted && exam.subject === "eng" ? <EnglishSolution question={q} /> : submitted && exam.subject === "sci" ? <ScienceSolution question={q} /> : mock && !submitted ? <p className="rounded-xl bg-secondary/60 p-3 text-xs text-muted-foreground">โหมดสอบจริง: ไม่มีคำใบ้ เฉลยจะแสดงหลังส่งกระดาษคำตอบ</p> : <HintBox q={q} submitted={submitted} />}
+            {submitted && submittedContent}
           </section>
         </div>
       </article>
