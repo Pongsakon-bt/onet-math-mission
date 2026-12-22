@@ -39,6 +39,8 @@ export type RoomProgressRow = {
   startedPre1Count: number;
   completedAll4Pre1Count: number;
   avgPre1: number | null;
+  crossLevelPre1Count: number;
+  crossLevelTarget: Level | null;
 };
 
 export type StudentSubjectCell = {
@@ -131,6 +133,13 @@ export type SchoolExecutiveReport = {
   rooms: RoomProgressRow[];
   grid: Record<Level, Record<Subject, ExecutiveGridCell>>;
   weakStrands: SchoolWeakStrand[];
+};
+
+export type TeacherActionItems = {
+  pendingEssays: number;
+  incompletePre1Students: number;
+  crossLevelStudents: number;
+  weakestStrand: SchoolWeakStrand | null;
 };
 
 const rowTime = (at: string) => {
@@ -289,11 +298,17 @@ export function computeRoomProgress(
   return [...roomMap.entries()]
     .sort(([a], [b]) => compareRoomLabels(a, b))
     .map(([room, { level, students: roomStudents }]) => {
+      const otherLevel: Level = level === "p6" ? "m3" : "p6";
       let startedPre1Count = 0;
       let completedAll4Pre1Count = 0;
+      let crossLevelPre1Count = 0;
       const pcts: number[] = [];
 
       for (const s of roomStudents) {
+        const otherBySubj = pre1ByStudentLevel.get(`${s.id}|${otherLevel}`);
+        if (otherBySubj && otherBySubj.size > 0) {
+          crossLevelPre1Count += 1;
+        }
         const bySubj = pre1ByStudentLevel.get(`${s.id}|${level}`);
         if (!bySubj || bySubj.size === 0) continue;
         startedPre1Count += 1;
@@ -312,6 +327,8 @@ export function computeRoomProgress(
         startedPre1Count,
         completedAll4Pre1Count,
         avgPre1: avgNums(pcts),
+        crossLevelPre1Count,
+        crossLevelTarget: crossLevelPre1Count > 0 ? otherLevel : null,
       };
     });
 }
@@ -570,5 +587,88 @@ export function computeSchoolExecutiveReport(
     rooms,
     grid,
     weakStrands,
+  };
+}
+
+/** Actionable daily summary items for the teacher overview action bar (active students only). */
+export function computeTeacherActionItems(
+  students: TeacherStudent[],
+  rows: TeacherAttemptRow[],
+  pending: Map<string, number>,
+): TeacherActionItems {
+  const { activeStudents, activeIds, activeRows } = filterActiveSchoolData(students, rows);
+
+  let pendingEssays = 0;
+  for (const [uid, count] of pending.entries()) {
+    if (activeIds.has(uid)) pendingEssays += count;
+  }
+
+  const validSubjects = new Set<string>(TEACHER_SUBJECTS);
+  const pre1ByStudentLevel = new Map<string, Set<Subject>>();
+  for (const r of latestPre1Rows(activeRows)) {
+    if (!validSubjects.has(r.subject)) continue;
+    const key = `${r.user_id}|${r.level}`;
+    const set = pre1ByStudentLevel.get(key) ?? new Set<Subject>();
+    set.add(r.subject as Subject);
+    pre1ByStudentLevel.set(key, set);
+  }
+
+  const examRows = activeRows.filter((r) => isExamAttemptKind(r.kind));
+  const examLevelsByStudent = new Map<string, Set<string>>();
+  for (const r of examRows) {
+    const set = examLevelsByStudent.get(r.user_id) ?? new Set<string>();
+    set.add(r.level);
+    examLevelsByStudent.set(r.user_id, set);
+  }
+
+  let incompletePre1Students = 0;
+  let crossLevelStudents = 0;
+  for (const s of activeStudents) {
+    const target = targetLevelForGrade(s.grade);
+    const otherLevel: Level = target === "p6" ? "m3" : "p6";
+    const doneSubjects = pre1ByStudentLevel.get(`${s.id}|${target}`);
+    if (!doneSubjects || !TEACHER_SUBJECTS.every((subj) => doneSubjects.has(subj))) {
+      incompletePre1Students += 1;
+    }
+    if (examLevelsByStudent.get(s.id)?.has(otherLevel)) {
+      crossLevelStudents += 1;
+    }
+  }
+
+  const strandCandidates: SchoolWeakStrand[] = [];
+  for (const level of TEACHER_LEVELS) {
+    for (const subject of TEACHER_SUBJECTS) {
+      const subjExamRows = examRows.filter((r) => r.level === level && r.subject === subject);
+      if (subjExamRows.length === 0) continue;
+      for (const strand of strandsFor(subject)) {
+        const items = subjExamRows.flatMap((r) =>
+          r.items.filter((i) => (i.strand || strandOf(subject, i.topic)) === strand),
+        );
+        if (items.length === 0) continue;
+        strandCandidates.push({
+          level,
+          subject,
+          strand,
+          n: items.length,
+          pct: attemptItemsPct(items),
+        });
+      }
+    }
+  }
+
+  strandCandidates.sort(
+    (a, b) =>
+      a.pct - b.pct ||
+      b.n - a.n ||
+      a.level.localeCompare(b.level) ||
+      a.subject.localeCompare(b.subject) ||
+      a.strand.localeCompare(b.strand, "th"),
+  );
+
+  return {
+    pendingEssays,
+    incompletePre1Students,
+    crossLevelStudents,
+    weakestStrand: strandCandidates[0] ?? null,
   };
 }

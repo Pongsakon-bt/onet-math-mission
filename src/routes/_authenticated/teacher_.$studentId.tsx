@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
   ArrowRight,
@@ -21,6 +21,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAccount, fromRow } from "@/lib/session";
 import { SUBJECT_NAMES, type Level } from "@/data/catalog";
 import type { Subject } from "@/data/exam-types";
+import { subjectUi } from "@/components/subject-ui";
+import { TeacherMobileNav, TeacherSidebar, type TeacherTab } from "@/components/teacher/TeacherNav";
 import { strandsFor } from "@/data/strands";
 import { analyzeSubject, baseTopic } from "@/data/analysis";
 import { isPassed, nextTopic, topicSkill } from "@/lib/skill";
@@ -53,7 +55,7 @@ import {
 
 export const Route = createFileRoute("/_authenticated/teacher_/$studentId")({
   head: () => {
-    const title = "ผลรายคน · หน้าครู · PRE O-NET";
+    const title = "ผลรายคน · แดชบอร์ดโรงเรียน · PRE O-NET";
     const description = "ครูดูผลของนักเรียนรายคน สาระและหัวข้อที่ควรเสริม และตรวจข้อเขียน";
     return {
       meta: [
@@ -119,6 +121,18 @@ const SUBJECT_ACCENT: Record<Subject, string> = {
   eng: "bg-subj-eng",
   sci: "bg-subj-sci",
 };
+const levelChipStyle = (l: Level, active: boolean) =>
+  l === "p6"
+    ? active
+      ? "border-level-p6-strong bg-level-p6-strong text-white shadow-sm"
+      : "border-level-p6-strong/35 bg-level-p6/75 text-level-p6-strong hover:bg-level-p6"
+    : active
+      ? "border-level-m3-strong bg-level-m3-strong text-white shadow-sm"
+      : "border-level-m3-strong/35 bg-level-m3/75 text-level-m3-strong hover:bg-level-m3";
+const levelPillStyle = (l: Level) =>
+  l === "p6"
+    ? "border border-level-p6-strong/30 bg-level-p6 text-level-p6-strong"
+    : "border border-level-m3-strong/30 bg-level-m3 text-level-m3-strong";
 const tone = (p: number) =>
   p < 50 ? "bg-destructive" : p < 75 ? "bg-highlight-strong" : "bg-primary";
 const scoreToneText = (p: number) =>
@@ -130,9 +144,11 @@ function StudentPage() {
   const { studentId } = Route.useParams();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
+  const rootNavigate = useNavigate();
   const acc = useAccount();
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [schoolMeta, setSchoolMeta] = useState<SchoolMeta | null>(null);
+  const [schoolPendingEssays, setSchoolPendingEssays] = useState(0);
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [essays, setEssays] = useState<Essay[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -144,7 +160,14 @@ function StudentPage() {
     if (!acc || acc.role !== "teacher") return;
     (async () => {
       // RLS only returns this student when they are in the teacher's school.
-      const [{ data: p }, { data: att }, { data: es }, { data: sc }] = await Promise.all([
+      const [
+        { data: p },
+        { data: att },
+        { data: es },
+        { data: sc },
+        { data: activeProfs },
+        { data: schoolEs },
+      ] = await Promise.all([
         supabase
           .from("profiles")
           .select("first_name, last_name, grade, room, active")
@@ -168,6 +191,8 @@ function StudentPage() {
           .select("amphoe, province, area")
           .eq("code", acc.school)
           .maybeSingle(),
+        supabase.from("profiles").select("id").eq("school_code", acc.school).eq("active", true),
+        supabase.from("essay_answers").select("user_id").is("score", null),
       ]);
       setProfile(
         p
@@ -189,6 +214,8 @@ function StudentPage() {
             }
           : null,
       );
+      const activeIds = new Set((activeProfs ?? []).map((x) => x.id));
+      setSchoolPendingEssays((schoolEs ?? []).filter((e) => activeIds.has(e.user_id)).length);
       setAttempts((att ?? []).map(fromRow));
       setEssays((es ?? []) as Essay[]);
       setLoaded(true);
@@ -334,9 +361,18 @@ function StudentPage() {
     toast.success("รีเซ็ตแล้ว ให้นักเรียนเปิดหน้า PRE O-NET ใหม่เพื่อเริ่มสอบอีกครั้ง");
   };
 
+  const goToModule = (tab: TeacherTab) => {
+    void rootNavigate({ to: "/teacher", search: { tab } });
+  };
+
+  const signOut = async () => {
+    await supabase.auth.signOut();
+    void rootNavigate({ to: "/login", replace: true });
+  };
+
   if (acc === undefined) {
     return (
-      <PageShell title="ผลรายคน">
+      <PageShell title="แดชบอร์ดโรงเรียน">
         <div className="flex flex-1 items-center justify-center text-muted-foreground">
           กำลังโหลด...
         </div>
@@ -345,7 +381,7 @@ function StudentPage() {
   }
   if (!acc || acc.role !== "teacher") {
     return (
-      <PageShell title="ผลรายคน">
+      <PageShell title="แดชบอร์ดโรงเรียน">
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
           <p>หน้านี้สำหรับครู กรุณาเข้าสู่ระบบด้วยบัญชีครู</p>
           <Button asChild>
@@ -359,561 +395,595 @@ function StudentPage() {
   const otherSubjectsInLevel = subjectCards.filter(
     (c) => c.subject !== subject && c.totalCount > 0,
   );
+  const teacherName = `${acc.first} ${acc.last}`.trim();
 
   return (
-    <PageShell title="ผลรายคน" sub={`โรงเรียน${acc.schoolName}`}>
-      <main className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-5xl space-y-5 px-3 py-4 sm:px-4 sm:py-6">
-          <Button variant="ghost" size="sm" asChild className="no-print">
-            <Link to="/teacher">
-              <ArrowLeft /> กลับหน้าครู
-            </Link>
-          </Button>
+    <PageShell title="แดชบอร์ดโรงเรียน" sub={`โรงเรียน${acc.schoolName}`}>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
+        <TeacherSidebar
+          activeTab="students"
+          onSelect={goToModule}
+          pendingEssays={schoolPendingEssays}
+          teacherName={teacherName}
+          schoolName={acc.schoolName}
+          onSignOut={() => void signOut()}
+        />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <TeacherMobileNav
+            activeTab="students"
+            onSelect={goToModule}
+            pendingEssays={schoolPendingEssays}
+            onSignOut={() => void signOut()}
+          />
+          <main className="min-h-0 flex-1 overflow-y-auto">
+            <div className="mx-auto max-w-5xl space-y-5 px-3 py-4 sm:px-4 sm:py-6">
+              <Button variant="ghost" size="sm" asChild className="no-print">
+                <Link to="/teacher" search={{ tab: "students" }}>
+                  <ArrowLeft /> กลับแดชบอร์ดโรงเรียน
+                </Link>
+              </Button>
 
-          {loaded && !profile ? (
-            <p>ไม่พบนักเรียนคนนี้ในโรงเรียนของคุณ</p>
-          ) : (
-            <>
-              {/* Student header + level selector + PDF button */}
-              <div className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-medium text-muted-foreground">นักเรียน</span>
-                      {profile && (
-                        <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-foreground">
-                          {classLabel(profile.grade, profile.room)}
-                        </span>
-                      )}
-                      {profile && !profile.active && (
-                        <span className="rounded-full bg-destructive/15 px-2.5 py-0.5 text-xs font-semibold text-destructive">
-                          ปิดใช้งาน
-                        </span>
-                      )}
-                    </div>
-                    <h1 className="mt-0.5 font-display text-2xl sm:text-3xl">
-                      {fullName ?? "..."}
-                    </h1>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      โรงเรียน{acc.schoolName} · ระดับ {LEVEL_NAMES[level]} สอบ {levelExamCount} ครั้ง
-                      (รวมทั้งหมด {totalExamCount} ครั้งสอบ / {attempts.length} ครั้งรวมฝึก) · ข้อเขียนรอตรวจ{" "}
-                      {pendingEssayCount} ข้อ
-                    </p>
-                  </div>
-
-                  <Button
-                    size="sm"
-                    className="no-print shrink-0"
-                    disabled={!profile}
-                    onClick={() =>
-                      printReport("student", `รายงาน ${fullName ?? ""} ${LEVEL_NAMES[level]}`)
-                    }
-                  >
-                    <FileDown /> PDF รายบุคคล (ครบ 4 วิชา)
-                  </Button>
-                </div>
-
-                {/* Level tabs + other-level badge */}
-                <div className="no-print mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-3">
-                  <span className="text-xs font-semibold text-muted-foreground">ระดับชั้นที่ดู:</span>
-                  {(["p6", "m3"] as Level[]).map((l) => (
-                    <Chip
-                      key={l}
-                      on={l === level}
-                      onClick={() => {
-                        const hasCurrent = attempts.some(
-                          (a) => a.level === l && a.subject === subject,
-                        );
-                        const nextSubj = hasCurrent
-                          ? subject
-                          : (TEACHER_SUBJECTS.find((s) =>
-                              attempts.some((a) => a.level === l && a.subject === s),
-                            ) ?? subject);
-                        pick(l, nextSubj);
-                      }}
-                    >
-                      ระดับ {LEVEL_NAMES[l]}
-                    </Chip>
-                  ))}
-
-                  {otherLevelStats.total > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => pick(otherLevel, otherLevelStats.firstSubject)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-highlight-strong/60 bg-highlight/40 px-3 py-1 text-xs font-semibold text-foreground transition-colors hover:bg-highlight/70"
-                    >
-                      <span>
-                        มีผลในระดับ {LEVEL_NAMES[otherLevel]} อีก{" "}
-                        {otherLevelStats.exams > 0
-                          ? `สอบ ${otherLevelStats.exams} ครั้ง`
-                          : `ฝึก ${otherLevelStats.total} ครั้ง`}
-                      </span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* 4-Subject Summary Card Strip (clickable to switch subject) */}
-              <section aria-label="สรุปผล 4 วิชา" className="no-print">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-semibold text-muted-foreground">
-                    สรุป 4 วิชา · ระดับ {LEVEL_NAMES[level]} (คลิกเพื่อดูรายละเอียดแต่ละวิชา)
-                  </h2>
-                </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  {subjectCards.map((c) => {
-                    const active = c.subject === subject;
-                    return (
-                      <button
-                        key={c.subject}
-                        type="button"
-                        onClick={() => pick(level, c.subject)}
-                        className={cn(
-                          "group relative overflow-hidden rounded-2xl border bg-card p-3.5 text-left transition-all",
-                          active
-                            ? "border-primary ring-2 ring-primary/30 shadow-paper"
-                            : "border-border hover:border-foreground/30 hover:bg-secondary/30",
-                        )}
-                      >
-                        <div
-                          className={cn(
-                            "absolute inset-x-0 top-0 h-1.5",
-                            SUBJECT_ACCENT[c.subject],
+              {loaded && !profile ? (
+                <p>ไม่พบนักเรียนคนนี้ในโรงเรียนของคุณ</p>
+              ) : (
+                <>
+                  {/* Student header + level selector + PDF button */}
+                  <div className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-medium text-muted-foreground">นักเรียน</span>
+                          {profile && (
+                            <span
+                              className={cn(
+                                "rounded-full px-2.5 py-0.5 text-xs font-semibold",
+                                profile.grade
+                                  ? levelPillStyle(targetLevelForGrade(profile.grade))
+                                  : "bg-secondary text-foreground",
+                              )}
+                            >
+                              {classLabel(profile.grade, profile.room)}
+                            </span>
                           )}
-                        />
-                        <div className="mt-1 flex items-center justify-between gap-2">
-                          <span className="font-display text-base font-semibold">
-                            {SUBJECT_NAMES[c.subject]}
-                          </span>
-                          {active && (
-                            <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground">
-                              กำลังดู
+                          {profile && !profile.active && (
+                            <span className="rounded-full bg-destructive/15 px-2.5 py-0.5 text-xs font-semibold text-destructive">
+                              ปิดใช้งาน
                             </span>
                           )}
                         </div>
+                        <h1 className="mt-0.5 font-display text-2xl sm:text-3xl">
+                          {fullName ?? "..."}
+                        </h1>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          โรงเรียน{acc.schoolName} · ระดับ {LEVEL_NAMES[level]} สอบ {levelExamCount}{" "}
+                          ครั้ง (รวมทั้งหมด {totalExamCount} ครั้งสอบ / {attempts.length} ครั้งรวมฝึก) ·
+                          ข้อเขียนรอตรวจ {pendingEssayCount} ข้อ
+                        </p>
+                      </div>
 
-                        <div className="mt-2.5 grid grid-cols-2 gap-2 border-y border-border/70 py-2">
-                          <div>
-                            <p className="text-[11px] text-muted-foreground">PRE ครั้งที่ 1</p>
-                            <p
-                              className={cn(
-                                "font-display text-lg font-bold",
-                                c.pre1Pct === null
-                                  ? "text-sm font-normal text-muted-foreground"
-                                  : scoreToneText(c.pre1Pct),
-                              )}
-                            >
-                              {c.pre1Pct !== null ? `${c.pre1Pct}%` : "ยังไม่สอบ"}
-                            </p>
-                          </div>
-                          <div>
-                            <p className="text-[11px] text-muted-foreground">ล่าสุด</p>
-                            <p
-                              className={cn(
-                                "font-display text-lg font-bold",
-                                c.latestPct === null
-                                  ? "text-sm font-normal text-muted-foreground"
-                                  : scoreToneText(c.latestPct),
-                              )}
-                            >
-                              {c.latestPct !== null ? (
-                                <>
-                                  {c.latestPct}%
-                                  {c.delta !== null && c.delta !== 0 && (
-                                    <span
-                                      className={cn(
-                                        "ml-1 text-xs font-semibold",
-                                        c.delta > 0 ? "text-success" : "text-destructive",
-                                      )}
-                                    >
-                                      {c.delta > 0 ? `+${c.delta}` : c.delta}
-                                    </span>
-                                  )}
-                                </>
-                              ) : (
-                                "–"
-                              )}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                          <span>
-                            สอบ {c.examCount} ครั้ง
-                            {c.practiceCount > 0 ? ` · ฝึก ${c.practiceCount}` : ""}
-                          </span>
-                          <span className="truncate">
-                            {c.lastExamAt ? formatThaiDate(c.lastExamAt) : "ยังไม่เคยสอบ"}
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-
-              {/* Section 1: PRE O-NET & Full Exam Results */}
-              <section className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
-                  <div>
-                    <h2 className="flex items-center gap-2 font-display text-xl">
-                      <ClipboardCheck className="h-5 w-5 text-primary" />
-                      PRE O-NET และข้อสอบเต็มชุด · {SUBJECT_NAMES[subject]} {LEVEL_NAMES[level]}
-                    </h2>
-                    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                      <span className="inline-flex items-center gap-1">
-                        <Calendar className="h-3.5 w-3.5" />
-                        {subjectDetail.lastExam
-                          ? `สอบล่าสุด: ${formatThaiDate(subjectDetail.lastExam.at)}`
-                          : "ยังไม่เคยสอบวิชานี้"}
-                      </span>
-                      <span>สอบจริง {subjectDetail.exams.length} ครั้ง</span>
-                      {subjectDetail.list.length > subjectDetail.exams.length && (
-                        <span>
-                          ฝึก/ข้อสอบย่อย {subjectDetail.list.length - subjectDetail.exams.length} ครั้ง
-                        </span>
-                      )}
-                    </p>
-                  </div>
-
-                  {loaded && profile && (
-                    <div className="no-print flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-semibold text-muted-foreground">รีเซ็ต PRE:</span>
-                      <Button size="sm" variant="outline" onClick={() => setResetKind("pre1")}>
-                        <RotateCcw /> ครั้งที่ 1
-                      </Button>
-                      <Button size="sm" variant="outline" onClick={() => setResetKind("pre2")}>
-                        <RotateCcw /> ครั้งที่ 2
+                      <Button
+                        size="sm"
+                        className="no-print shrink-0"
+                        disabled={!profile}
+                        onClick={() =>
+                          printReport("student", `รายงาน ${fullName ?? ""} ${LEVEL_NAMES[level]}`)
+                        }
+                      >
+                        <FileDown /> PDF รายบุคคล (ครบ 4 วิชา)
                       </Button>
                     </div>
-                  )}
-                </div>
 
-                {subjectDetail.list.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-border bg-secondary/40 p-5 text-center">
-                    <p className="font-semibold">
-                      นักเรียนยังไม่ได้ทำแบบทดสอบวิชา{SUBJECT_NAMES[subject]} ระดับ {LEVEL_NAMES[level]}
-                    </p>
-                    {otherSubjectsInLevel.length > 0 && (
-                      <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                        <span className="text-xs text-muted-foreground">
-                          วิชาที่มีผลในระดับ {LEVEL_NAMES[level]}:
-                        </span>
-                        {otherSubjectsInLevel.map((c) => (
-                          <Button
-                            key={c.subject}
-                            size="sm"
-                            variant="outline"
-                            onClick={() => pick(level, c.subject)}
-                          >
-                            {SUBJECT_NAMES[c.subject]} (สอบ {c.examCount} ครั้ง)
-                          </Button>
-                        ))}
-                      </div>
-                    )}
-                    {otherLevelStats.total > 0 && (
-                      <div className="mt-2">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => pick(otherLevel, otherLevelStats.firstSubject)}
+                    {/* Level tabs + other-level badge */}
+                    <div className="no-print mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                      <span className="text-xs font-semibold text-muted-foreground">ระดับชั้นที่ดู:</span>
+                      {(["p6", "m3"] as Level[]).map((l) => (
+                        <button
+                          key={l}
+                          type="button"
+                          onClick={() => {
+                            const hasCurrent = attempts.some(
+                              (a) => a.level === l && a.subject === subject,
+                            );
+                            const nextSubj = hasCurrent
+                              ? subject
+                              : (TEACHER_SUBJECTS.find((s) =>
+                                  attempts.some((a) => a.level === l && a.subject === s),
+                                ) ?? subject);
+                            pick(l, nextSubj);
+                          }}
+                          className={cn(
+                            "rounded-full border px-3.5 py-1 text-sm font-semibold transition-colors",
+                            levelChipStyle(l, l === level),
+                          )}
                         >
-                          ไปดูผลระดับ {LEVEL_NAMES[otherLevel]} ({otherLevelStats.total} ครั้ง)
-                          <ArrowRight className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <>
-                    <PredictionCard
-                      level={level}
-                      subject={subject}
-                      attempts={attempts}
-                      studentId={studentId}
-                    />
+                          ระดับ {LEVEL_NAMES[l]}
+                        </button>
+                      ))}
 
-                    {subjectDetail.tests.length > 0 ? (
-                      <div>
-                        <p className="text-sm font-semibold">
-                          คะแนนแยกตามสาระการเรียนรู้ (ครั้งแรก → ล่าสุด)
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          คำนวณจาก PRE O-NET และข้อสอบเต็มชุด ไม่รวมการฝึก
-                        </p>
-                        <div className="mt-3 space-y-3">
-                          {subjectDetail.strands.map((s) => (
-                            <div key={s.n}>
-                              <div className="flex justify-between gap-2 text-sm">
-                                <span className="font-semibold">{s.n}</span>
-                                <span>
-                                  {s.latest === undefined ? (
-                                    "ยังไม่มีข้อมูล"
-                                  ) : (
-                                    <>
-                                      {s.first ?? "–"}% → <b>{s.latest}%</b> ({levelOf(s.latest)})
-                                    </>
+                      {otherLevelStats.total > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => pick(otherLevel, otherLevelStats.firstSubject)}
+                          className={cn(
+                            "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-opacity hover:opacity-90",
+                            levelPillStyle(otherLevel),
+                          )}
+                        >
+                          <span>
+                            มีผลในระดับ {LEVEL_NAMES[otherLevel]} อีก{" "}
+                            {otherLevelStats.exams > 0
+                              ? `สอบ ${otherLevelStats.exams} ครั้ง`
+                              : `ฝึก ${otherLevelStats.total} ครั้ง`}
+                          </span>
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* 4-Subject Summary Card Strip (clickable to switch subject) */}
+                  <section aria-label="สรุปผล 4 วิชา" className="no-print">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <h2 className="text-sm font-semibold text-muted-foreground">
+                        สรุป 4 วิชา ·{" "}
+                        <span
+                          className={cn(
+                            "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold",
+                            levelPillStyle(level),
+                          )}
+                        >
+                          ระดับ {LEVEL_NAMES[level]}
+                        </span>{" "}
+                        (คลิกเพื่อดูรายละเอียดแต่ละวิชา)
+                      </h2>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      {subjectCards.map((c) => {
+                        const active = c.subject === subject;
+                        const ui = subjectUi(c.subject);
+                        const SubjectIcon = ui.icon;
+                        return (
+                          <button
+                            key={c.subject}
+                            type="button"
+                            onClick={() => pick(level, c.subject)}
+                            style={{
+                              backgroundColor: `color-mix(in oklab, var(--subj-${c.subject}) ${active ? "12%" : "7%"}, var(--card))`,
+                              borderColor: active ? `var(--subj-${c.subject})` : undefined,
+                            }}
+                            className={cn(
+                              "group relative overflow-hidden rounded-2xl border p-3.5 text-left transition-all",
+                              active
+                                ? "shadow-paper ring-2 ring-offset-1 ring-offset-background"
+                                : "border-border hover:border-foreground/30",
+                            )}
+                          >
+                            <div
+                              className={cn(
+                                "absolute inset-x-0 top-0 h-1",
+                                SUBJECT_ACCENT[c.subject],
+                              )}
+                            />
+                            <div className="mt-1 flex items-center justify-between gap-2">
+                              <span className="flex items-center gap-1.5 font-display text-base font-semibold">
+                                <SubjectIcon className={cn("h-4 w-4 shrink-0", ui.text)} />
+                                {SUBJECT_NAMES[c.subject]}
+                              </span>
+                              {active && (
+                                <span
+                                  className={cn(
+                                    "rounded-full px-2 py-0.5 text-[10px] font-semibold text-white",
+                                    SUBJECT_ACCENT[c.subject],
                                   )}
+                                >
+                                  กำลังดู
                                 </span>
+                              )}
+                            </div>
+
+                            <div className="mt-2.5 grid grid-cols-2 gap-2 border-y border-border/70 py-2">
+                              <div>
+                                <p className="text-[11px] text-muted-foreground">PRE ครั้งที่ 1</p>
+                                <p
+                                  className={cn(
+                                    "font-display text-lg font-bold",
+                                    c.pre1Pct === null
+                                      ? "text-sm font-normal text-muted-foreground"
+                                      : scoreToneText(c.pre1Pct),
+                                  )}
+                                >
+                                  {c.pre1Pct !== null ? `${c.pre1Pct}%` : "ยังไม่สอบ"}
+                                </p>
                               </div>
-                              <div className="mt-1 h-2 rounded-full bg-secondary">
-                                <div
-                                  className={cn("h-2 rounded-full", tone(s.latest ?? 0))}
-                                  style={{
-                                    width: `${s.latest === undefined ? 0 : Math.max(s.latest, 2)}%`,
-                                  }}
-                                />
+                              <div>
+                                <p className="text-[11px] text-muted-foreground">ล่าสุด</p>
+                                <p
+                                  className={cn(
+                                    "font-display text-lg font-bold",
+                                    c.latestPct === null
+                                      ? "text-sm font-normal text-muted-foreground"
+                                      : scoreToneText(c.latestPct),
+                                  )}
+                                >
+                                  {c.latestPct !== null ? (
+                                    <>
+                                      {c.latestPct}%
+                                      {c.delta !== null && c.delta !== 0 && (
+                                        <span
+                                          className={cn(
+                                            "ml-1 text-xs font-semibold",
+                                            c.delta > 0 ? "text-success" : "text-destructive",
+                                          )}
+                                        >
+                                          {c.delta > 0 ? `+${c.delta}` : c.delta}
+                                        </span>
+                                      )}
+                                    </>
+                                  ) : (
+                                    "–"
+                                  )}
+                                </p>
                               </div>
                             </div>
-                          ))}
+
+                            <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                              <span>
+                                สอบ {c.examCount} ครั้ง
+                                {c.practiceCount > 0 ? ` · ฝึก ${c.practiceCount}` : ""}
+                              </span>
+                              <span className="truncate">
+                                {c.lastExamAt ? formatThaiDate(c.lastExamAt) : "ยังไม่เคยสอบ"}
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+
+                  {/* Section 1: PRE O-NET & Full Exam Results */}
+                  <section className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
+                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
+                      <div>
+                        <h2 className="flex items-center gap-2 font-display text-xl">
+                          <ClipboardCheck className="h-5 w-5 text-primary" />
+                          PRE O-NET และข้อสอบเต็มชุด · {SUBJECT_NAMES[subject]} {LEVEL_NAMES[level]}
+                        </h2>
+                        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                          <span className="inline-flex items-center gap-1">
+                            <Calendar className="h-3.5 w-3.5" />
+                            {subjectDetail.lastExam
+                              ? `สอบล่าสุด: ${formatThaiDate(subjectDetail.lastExam.at)}`
+                              : "ยังไม่เคยสอบวิชานี้"}
+                          </span>
+                          <span>สอบจริง {subjectDetail.exams.length} ครั้ง</span>
+                          {subjectDetail.list.length > subjectDetail.exams.length && (
+                            <span>
+                              ฝึก/ข้อสอบย่อย {subjectDetail.list.length - subjectDetail.exams.length}{" "}
+                              ครั้ง
+                            </span>
+                          )}
+                        </p>
+                      </div>
+
+                      {loaded && profile && (
+                        <div className="no-print flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-semibold text-muted-foreground">
+                            รีเซ็ต PRE:
+                          </span>
+                          <Button size="sm" variant="outline" onClick={() => setResetKind("pre1")}>
+                            <RotateCcw /> ครั้งที่ 1
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={() => setResetKind("pre2")}>
+                            <RotateCcw /> ครั้งที่ 2
+                          </Button>
                         </div>
+                      )}
+                    </div>
+
+                    {subjectDetail.list.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-border bg-secondary/40 p-5 text-center">
+                        <p className="font-semibold">
+                          นักเรียนยังไม่ได้ทำแบบทดสอบวิชา{SUBJECT_NAMES[subject]} ระดับ{" "}
+                          {LEVEL_NAMES[level]}
+                        </p>
+                        {otherSubjectsInLevel.length > 0 && (
+                          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                            <span className="text-xs text-muted-foreground">
+                              วิชาที่มีผลในระดับ {LEVEL_NAMES[level]}:
+                            </span>
+                            {otherSubjectsInLevel.map((c) => (
+                              <Button
+                                key={c.subject}
+                                size="sm"
+                                variant="outline"
+                                onClick={() => pick(level, c.subject)}
+                              >
+                                {SUBJECT_NAMES[c.subject]} (สอบ {c.examCount} ครั้ง)
+                              </Button>
+                            ))}
+                          </div>
+                        )}
+                        {otherLevelStats.total > 0 && (
+                          <div className="mt-2">
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => pick(otherLevel, otherLevelStats.firstSubject)}
+                            >
+                              ไปดูผลระดับ {LEVEL_NAMES[otherLevel]} ({otherLevelStats.total} ครั้ง)
+                              <ArrowRight className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        )}
                       </div>
                     ) : (
-                      <div className="rounded-xl border border-border bg-secondary/50 p-4">
-                        <p className="font-semibold">ไม่มีผล PRE O-NET หรือข้อสอบเต็มชุดในวิชานี้</p>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          ผล PRE ที่ครูรีเซ็ตถูกนำออกแล้ว ด้านล่างเป็นเฉพาะผลฝึกและสอบซ้ำเดิมที่ไม่ได้ลบ
-                        </p>
-                      </div>
-                    )}
-
-                    <div>
-                      <p className="mb-1 text-sm font-semibold">
-                        {subjectDetail.tests.length
-                          ? "ประวัติผลสอบและการฝึกในวิชานี้"
-                          : "ผลการฝึกและสอบซ้ำที่ยังคงอยู่"}
-                      </p>
-                      <div className="divide-y divide-border text-sm">
-                        {[...subjectDetail.list].reverse().map((a) => (
-                          <div key={a.id} className="flex items-center gap-3 py-2">
-                            <span className="w-28 shrink-0 rounded-full bg-secondary px-2 py-0.5 text-center text-xs">
-                              {KIND[a.kind]}
-                            </span>
-                            <span className="min-w-0 flex-1 truncate">{a.label}</span>
-                            <span className="shrink-0 font-semibold">
-                              {attemptItemsPct(a.items)}%
-                            </span>
-                            <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">
-                              {a.ms ? `${Math.round(a.ms / 60000)} นาที · ` : ""}
-                              {new Date(a.at).toLocaleDateString("th-TH")}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </>
-                )}
-              </section>
-
-              {/* Section 2: Topic Mastery & Weak Topics */}
-              {subjectDetail.list.length > 0 && (
-                <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
-                  <h2 className="flex items-center gap-2 font-display text-xl">
-                    <BookOpen className="h-5 w-5 text-primary" />
-                    ความเชี่ยวชาญรายเรื่องและหัวข้อที่ควรเสริม · {SUBJECT_NAMES[subject]}{" "}
-                    {LEVEL_NAMES[level]}
-                  </h2>
-
-                  <div className="mt-3 rounded-xl bg-secondary/60 p-3.5">
-                    <p className="text-sm font-semibold">
-                      ผ่านแล้ว {subjectDetail.passed.length}/{subjectDetail.topics.length} เรื่อง{" "}
-                      <span className="font-normal text-muted-foreground">(สกิล ≥ 75)</span>
-                    </p>
-                    <div className="mt-1.5 h-2 rounded-full bg-card">
-                      <div
-                        className="h-2 rounded-full bg-primary"
-                        style={{
-                          width: `${
-                            (subjectDetail.passed.length /
-                              Math.max(1, subjectDetail.topics.length)) *
-                            100
-                          }%`,
-                        }}
-                      />
-                    </div>
-                    {subjectDetail.stuck.length > 0 && (
                       <>
-                        <p className="mt-3 text-sm font-semibold">
-                          ยังติดอยู่ ({subjectDetail.stuck.length} เรื่อง)
-                        </p>
-                        <div className="mt-1.5 flex flex-wrap gap-1.5">
-                          {subjectDetail.stuck.map((x) => (
-                            <span
-                              key={x.topic}
-                              className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 text-xs"
-                            >
-                              {x.topic} · {x.skill} <StatusPill skill={x.skill} />
-                            </span>
-                          ))}
+                        <PredictionCard
+                          level={level}
+                          subject={subject}
+                          attempts={attempts}
+                          studentId={studentId}
+                        />
+
+                        {subjectDetail.tests.length > 0 ? (
+                          <div>
+                            <p className="text-sm font-semibold">
+                              คะแนนแยกตามสาระการเรียนรู้ (ครั้งแรก → ล่าสุด)
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              คำนวณจาก PRE O-NET และข้อสอบเต็มชุด ไม่รวมการฝึก
+                            </p>
+                            <div className="mt-3 space-y-3">
+                              {subjectDetail.strands.map((s) => (
+                                <div key={s.n}>
+                                  <div className="flex justify-between gap-2 text-sm">
+                                    <span className="font-semibold">{s.n}</span>
+                                    <span>
+                                      {s.latest === undefined ? (
+                                        "ยังไม่มีข้อมูล"
+                                      ) : (
+                                        <>
+                                          {s.first ?? "–"}% → <b>{s.latest}%</b> (
+                                          {levelOf(s.latest)})
+                                        </>
+                                      )}
+                                    </span>
+                                  </div>
+                                  <div className="mt-1 h-2 rounded-full bg-secondary">
+                                    <div
+                                      className={cn("h-2 rounded-full", tone(s.latest ?? 0))}
+                                      style={{
+                                        width: `${s.latest === undefined ? 0 : Math.max(s.latest, 2)}%`,
+                                      }}
+                                    />
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="rounded-xl border border-border bg-secondary/50 p-4">
+                            <p className="font-semibold">ไม่มีผล PRE O-NET หรือข้อสอบเต็มชุดในวิชานี้</p>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                              ผล PRE ที่ครูรีเซ็ตถูกนำออกแล้ว ด้านล่างเป็นเฉพาะผลฝึกและสอบซ้ำเดิมที่ไม่ได้ลบ
+                            </p>
+                          </div>
+                        )}
+
+                        <div>
+                          <p className="mb-1 text-sm font-semibold">
+                            {subjectDetail.tests.length
+                              ? "ประวัติผลสอบและการฝึกในวิชานี้"
+                              : "ผลการฝึกและสอบซ้ำที่ยังคงอยู่"}
+                          </p>
+                          <div className="divide-y divide-border text-sm">
+                            {[...subjectDetail.list].reverse().map((a) => (
+                              <div key={a.id} className="flex items-center gap-3 py-2">
+                                <span className="w-28 shrink-0 rounded-full bg-secondary px-2 py-0.5 text-center text-xs">
+                                  {KIND[a.kind]}
+                                </span>
+                                <span className="min-w-0 flex-1 truncate">{a.label}</span>
+                                <span className="shrink-0 font-semibold">
+                                  {attemptItemsPct(a.items)}%
+                                </span>
+                                <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">
+                                  {a.ms ? `${Math.round(a.ms / 60000)} นาที · ` : ""}
+                                  {new Date(a.at).toLocaleDateString("th-TH")}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
                         </div>
                       </>
                     )}
-                    {subjectDetail.next && (
-                      <p className="mt-3 text-xs text-muted-foreground">
-                        เรื่องถัดไปที่ควรติว: <b>{subjectDetail.next.topic}</b>
-                      </p>
-                    )}
-                  </div>
+                  </section>
 
-                  {subjectDetail.weak.length > 0 && (
-                    <div className="mt-4">
-                      <p className="text-sm font-semibold">หัวข้อที่ควรเสริม (ความถูกต้องต่ำกว่า 60%)</p>
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {subjectDetail.weak.map((w) => (
-                          <span
-                            key={w.topic}
-                            className="rounded-full bg-destructive/10 px-2.5 py-1 text-xs font-medium text-destructive"
-                          >
-                            {w.topic} · ถูก {w.ok}/{w.n} ({w.pct}%)
-                          </span>
-                        ))}
+                  {/* Section 2: Topic Mastery & Weak Topics */}
+                  {subjectDetail.list.length > 0 && (
+                    <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
+                      <h2 className="flex items-center gap-2 font-display text-xl">
+                        <BookOpen className="h-5 w-5 text-primary" />
+                        ความเชี่ยวชาญรายเรื่องและหัวข้อที่ควรเสริม · {SUBJECT_NAMES[subject]}{" "}
+                        {LEVEL_NAMES[level]}
+                      </h2>
+
+                      <div className="mt-3 rounded-xl bg-secondary/60 p-3.5">
+                        <p className="text-sm font-semibold">
+                          ผ่านแล้ว {subjectDetail.passed.length}/{subjectDetail.topics.length} เรื่อง{" "}
+                          <span className="font-normal text-muted-foreground">(สกิล ≥ 75)</span>
+                        </p>
+                        <div className="mt-1.5 h-2 rounded-full bg-card">
+                          <div
+                            className="h-2 rounded-full bg-primary"
+                            style={{
+                              width: `${
+                                (subjectDetail.passed.length /
+                                  Math.max(1, subjectDetail.topics.length)) *
+                                100
+                              }%`,
+                            }}
+                          />
+                        </div>
+                        {subjectDetail.stuck.length > 0 && (
+                          <>
+                            <p className="mt-3 text-sm font-semibold">
+                              ยังติดอยู่ ({subjectDetail.stuck.length} เรื่อง)
+                            </p>
+                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                              {subjectDetail.stuck.map((x) => (
+                                <span
+                                  key={x.topic}
+                                  className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 text-xs"
+                                >
+                                  {x.topic} · {x.skill} <StatusPill skill={x.skill} />
+                                </span>
+                              ))}
+                            </div>
+                          </>
+                        )}
+                        {subjectDetail.next && (
+                          <p className="mt-3 text-xs text-muted-foreground">
+                            เรื่องถัดไปที่ควรติว: <b>{subjectDetail.next.topic}</b>
+                          </p>
+                        )}
                       </div>
-                    </div>
-                  )}
-                </section>
-              )}
 
-              {/* Section 3: Timed Annual Results */}
-              <AnnualResults attempts={attempts} level={level} subject={subject} teacher />
-
-              {/* Section 4: Essay Answers for this student */}
-              <section className="no-print rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="flex items-center gap-2 font-display text-xl">
-                    <PenLine className="h-5 w-5 text-primary" /> ตรวจข้อเขียนของนักเรียน
-                  </h2>
-                  {essays.length > 0 && (
-                    <span
-                      className={cn(
-                        "rounded-full px-2.5 py-0.5 text-xs font-semibold",
-                        pendingEssayCount > 0
-                          ? "bg-highlight text-foreground"
-                          : "bg-secondary text-muted-foreground",
+                      {subjectDetail.weak.length > 0 && (
+                        <div className="mt-4">
+                          <p className="text-sm font-semibold">หัวข้อที่ควรเสริม (ความถูกต้องต่ำกว่า 60%)</p>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {subjectDetail.weak.map((w) => (
+                              <span
+                                key={w.topic}
+                                className="rounded-full bg-destructive/10 px-2.5 py-1 text-xs font-medium text-destructive"
+                              >
+                                {w.topic} · ถูก {w.ok}/{w.n} ({w.pct}%)
+                              </span>
+                            ))}
+                          </div>
+                        </div>
                       )}
-                    >
-                      {pendingEssayCount > 0
-                        ? `รอตรวจ ${pendingEssayCount} / ${essays.length} ข้อ`
-                        : `ตรวจครบแล้ว ${essays.length} ข้อ`}
-                    </span>
+                    </section>
                   )}
-                </div>
-                {essays.length === 0 ? (
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    นักเรียนยังไม่มีคำตอบข้อเขียนที่ส่งเข้ามา
-                  </p>
-                ) : (
-                  <div className="mt-3 space-y-4">
-                    {essays.map((e) => {
-                      const att = attemptById.get(e.attempt_id);
-                      const contextLabel = att
-                        ? `${SUBJECT_NAMES[att.subject]} ${LEVEL_NAMES[att.level]} · ${KIND[att.kind]}`
-                        : null;
-                      return (
-                        <EssayCard
-                          key={e.attempt_id + e.qid}
-                          e={e}
-                          contextLabel={contextLabel}
-                          onSaved={(n) =>
-                            setEssays((l) =>
-                              l.map((x) =>
-                                x.attempt_id === n.attempt_id && x.qid === n.qid ? n : x,
-                              ),
-                            )
-                          }
-                        />
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
 
-              {/* Reset PRE confirmation dialog */}
-              <AlertDialog
-                open={resetKind !== null}
-                onOpenChange={(open) => {
-                  if (!open && !resetBusy) setResetKind(null);
-                }}
-              >
-                <AlertDialogContent className="max-w-[calc(100%-2rem)] sm:max-w-lg">
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>
-                      รีเซ็ตการสอบ {resetKind === "pre1" ? "ครั้งที่ 1" : "ครั้งที่ 2"}?
-                    </AlertDialogTitle>
-                    <AlertDialogDescription>
-                      ลบผล PRE และคำตอบรอบที่เลือกของ {fullName} วิชา{SUBJECT_NAMES[subject]}{" "}
-                      {LEVEL_NAMES[level]} เพื่อให้เริ่มสอบใหม่ ผลวิชาอื่นและข้อฝึกจะไม่ถูกลบ ให้นักเรียนเปิดหน้า PRE
-                      O-NET ใหม่หลังรีเซ็ต
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel disabled={resetBusy}>ยกเลิก</AlertDialogCancel>
-                    <AlertDialogAction
-                      disabled={resetBusy}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        void confirmReset();
+                  {/* Section 3: Timed Annual Results */}
+                  <AnnualResults attempts={attempts} level={level} subject={subject} teacher />
+
+                  {/* Section 4: Essay Answers for this student */}
+                  <section className="no-print rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="flex items-center gap-2 font-display text-xl">
+                        <PenLine className="h-5 w-5 text-primary" /> ตรวจข้อเขียนของนักเรียน
+                      </h2>
+                      {essays.length > 0 && (
+                        <span
+                          className={cn(
+                            "rounded-full px-2.5 py-0.5 text-xs font-semibold",
+                            pendingEssayCount > 0
+                              ? "bg-highlight text-foreground"
+                              : "bg-secondary text-muted-foreground",
+                          )}
+                        >
+                          {pendingEssayCount > 0
+                            ? `รอตรวจ ${pendingEssayCount} / ${essays.length} ข้อ`
+                            : `ตรวจครบแล้ว ${essays.length} ข้อ`}
+                        </span>
+                      )}
+                    </div>
+                    {essays.length === 0 ? (
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        นักเรียนยังไม่มีคำตอบข้อเขียนที่ส่งเข้ามา
+                      </p>
+                    ) : (
+                      <div className="mt-3 space-y-4">
+                        {essays.map((e) => {
+                          const att = attemptById.get(e.attempt_id);
+                          const contextLabel = att
+                            ? `${SUBJECT_NAMES[att.subject]} ${LEVEL_NAMES[att.level]} · ${KIND[att.kind]}`
+                            : null;
+                          return (
+                            <EssayCard
+                              key={e.attempt_id + e.qid}
+                              e={e}
+                              contextLabel={contextLabel}
+                              onSaved={(n) =>
+                                setEssays((l) =>
+                                  l.map((x) =>
+                                    x.attempt_id === n.attempt_id && x.qid === n.qid ? n : x,
+                                  ),
+                                )
+                              }
+                            />
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+
+                  {/* Reset PRE confirmation dialog */}
+                  <AlertDialog
+                    open={resetKind !== null}
+                    onOpenChange={(open) => {
+                      if (!open && !resetBusy) setResetKind(null);
+                    }}
+                  >
+                    <AlertDialogContent className="max-w-[calc(100%-2rem)] sm:max-w-lg">
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>
+                          รีเซ็ตการสอบ {resetKind === "pre1" ? "ครั้งที่ 1" : "ครั้งที่ 2"}?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                          ลบผล PRE และคำตอบรอบที่เลือกของ {fullName} วิชา{SUBJECT_NAMES[subject]}{" "}
+                          {LEVEL_NAMES[level]} เพื่อให้เริ่มสอบใหม่ ผลวิชาอื่นและข้อฝึกจะไม่ถูกลบ ให้นักเรียนเปิดหน้า
+                          PRE O-NET ใหม่หลังรีเซ็ต
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel disabled={resetBusy}>ยกเลิก</AlertDialogCancel>
+                        <AlertDialogAction
+                          disabled={resetBusy}
+                          onClick={(event) => {
+                            event.preventDefault();
+                            void confirmReset();
+                          }}
+                        >
+                          {resetBusy ? "กำลังรีเซ็ต..." : "ยืนยันรีเซ็ต"}
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+
+                  {/* Print-only A4 4-subject Student Report */}
+                  {profile && (
+                    <StudentReportPrint
+                      student={{
+                        id: studentId,
+                        first: profile.first,
+                        last: profile.last,
+                        grade: profile.grade,
+                        room: profile.room,
                       }}
-                    >
-                      {resetBusy ? "กำลังรีเซ็ต..." : "ยืนยันรีเซ็ต"}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-
-              {/* Print-only A4 4-subject Student Report */}
-              {profile && (
-                <StudentReportPrint
-                  student={{
-                    id: studentId,
-                    first: profile.first,
-                    last: profile.last,
-                    grade: profile.grade,
-                    room: profile.room,
-                  }}
-                  school={{
-                    code: acc.school,
-                    name: acc.schoolName,
-                    amphoe: schoolMeta?.amphoe ?? null,
-                    province: schoolMeta?.province ?? null,
-                    area: schoolMeta?.area ?? null,
-                  }}
-                  level={level}
-                  attempts={attempts}
-                  essays={essays}
-                  teacherName={`${acc.first} ${acc.last}`.trim()}
-                />
+                      school={{
+                        code: acc.school,
+                        name: acc.schoolName,
+                        amphoe: schoolMeta?.amphoe ?? null,
+                        province: schoolMeta?.province ?? null,
+                        area: schoolMeta?.area ?? null,
+                      }}
+                      level={level}
+                      attempts={attempts}
+                      essays={essays}
+                      teacherName={teacherName}
+                    />
+                  )}
+                </>
               )}
-            </>
-          )}
+            </div>
+          </main>
         </div>
-      </main>
+      </div>
     </PageShell>
-  );
-}
-
-function Chip({
-  on,
-  onClick,
-  children,
-}: {
-  on: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "rounded-full border px-3 py-1 text-sm transition-colors",
-        on
-          ? "border-primary bg-primary text-primary-foreground"
-          : "border-border bg-card hover:bg-secondary/50",
-      )}
-    >
-      {children}
-    </button>
   );
 }
 

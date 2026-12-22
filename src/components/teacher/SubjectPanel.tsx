@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { BarChart3, ChevronDown, ChevronRight, FileDown } from "lucide-react";
+import { ChevronDown, ChevronRight, FileDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AnnualResults } from "@/components/AnnualResults";
+import { subjectUi } from "@/components/subject-ui";
 import { SUBJECT_NAMES, type Level } from "@/data/catalog";
 import type { Subject } from "@/data/exam-types";
 import { classLabel } from "@/lib/assignments";
@@ -25,11 +26,31 @@ const LEVEL_NAMES: Record<Level, string> = { p6: "ป.6", m3: "ม.3" };
 const tone = (p: number) =>
   p < 50 ? "bg-destructive" : p < 75 ? "bg-highlight-strong" : "bg-primary";
 
-const SUBJ_DOT: Record<Subject, string> = {
-  math: "bg-subj-math",
-  thai: "bg-subj-thai",
-  eng: "bg-subj-eng",
-  sci: "bg-subj-sci",
+const LEVEL_PILL: Record<Level, { active: string; idle: string; badge: string }> = {
+  p6: {
+    active: "border-level-p6-strong bg-level-p6-strong text-white shadow-sm",
+    idle: "border-level-p6-strong/30 bg-level-p6/60 text-level-p6-strong hover:bg-level-p6",
+    badge: "bg-level-p6 text-level-p6-strong border border-level-p6-strong/30",
+  },
+  m3: {
+    active: "border-level-m3-strong bg-level-m3-strong text-white shadow-sm",
+    idle: "border-level-m3-strong/35 bg-level-m3/60 text-level-m3-strong hover:bg-level-m3",
+    badge: "bg-level-m3 text-level-m3-strong border border-level-m3-strong/35",
+  },
+};
+
+const SUBJ_BG: Record<Subject, string> = {
+  math: "bg-subj-math border-subj-math text-white shadow-sm",
+  thai: "bg-subj-thai border-subj-thai text-white shadow-sm",
+  eng: "bg-subj-eng border-subj-eng text-white shadow-sm",
+  sci: "bg-subj-sci border-subj-sci text-white shadow-sm",
+};
+
+const SUBJ_VAR: Record<Subject, string> = {
+  math: "var(--subj-math)",
+  thai: "var(--subj-thai)",
+  eng: "var(--subj-eng)",
+  sci: "var(--subj-sci)",
 };
 
 export interface SubjectPanelProps {
@@ -100,22 +121,39 @@ export function SubjectPanel({
   );
 
   const totalDist = Math.max(1, deep.scopedStudentCount);
-  const pctOfTotal = (n: number) => Math.round((n / totalDist) * 100);
+  const pctOfTotal = (n: number) =>
+    deep.scopedStudentCount > 0 ? Math.round((n / totalDist) * 100) : 0;
+  const activeSubjUi = subjectUi(subject);
+  const ActiveSubjIcon = activeSubjUi.icon;
 
   return (
     <div className="space-y-4">
-      {/* Sticky Filter Bar */}
-      <section className="rounded-2xl border border-border bg-card/95 p-4 shadow-paper backdrop-blur lg:sticky lg:top-0 lg:z-10">
+      {/* Sticky Filter Bar with Level + Subject Color Coding */}
+      <section
+        className="rounded-2xl border border-border border-t-4 bg-card/95 p-4 shadow-paper backdrop-blur lg:sticky lg:top-0 lg:z-10"
+        style={{
+          borderTopColor: SUBJ_VAR[subject],
+          backgroundColor: `color-mix(in oklab, ${SUBJ_VAR[subject]} 5%, var(--card))`,
+        }}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 className="flex items-center gap-2 font-display text-xl sm:text-2xl">
-              <BarChart3 className="h-5 w-5 text-primary" />
-              วิเคราะห์รายวิชา · {SUBJECT_NAMES[subject]} {LEVEL_NAMES[level]}
+            <h1 className="flex flex-wrap items-center gap-2 font-display text-xl sm:text-2xl">
+              <ActiveSubjIcon className={cn("h-5 w-5", activeSubjUi.text)} />
+              <span>วิเคราะห์รายวิชา · {SUBJECT_NAMES[subject]}</span>
+              <span
+                className={cn(
+                  "rounded-full px-2.5 py-0.5 text-xs font-bold",
+                  LEVEL_PILL[level].badge,
+                )}
+              >
+                ระดับ {LEVEL_NAMES[level]}
+              </span>
             </h1>
-            <p className="text-xs text-muted-foreground">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               ขอบเขต:{" "}
               {effectiveRoom === "all" ? `ทุกห้องระดับ ${LEVEL_NAMES[level]}` : `ห้อง ${effectiveRoom}`}{" "}
-              ({deep.scopedStudentCount} คน)
+              (สอบแล้ว {deep.testedStudentCount}/{deep.scopedStudentCount} คน)
             </p>
           </div>
           {onOpenReports && (
@@ -126,7 +164,7 @@ export function SubjectPanel({
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded-full bg-secondary/70 p-1">
+          <div className="flex items-center gap-1.5">
             {TEACHER_LEVELS.map((l) => (
               <button
                 key={l}
@@ -136,10 +174,8 @@ export function SubjectPanel({
                   onChangeRoom("all");
                 }}
                 className={cn(
-                  "rounded-full px-3 py-1 text-xs font-semibold transition",
-                  l === level
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "text-foreground/80 hover:text-foreground",
+                  "rounded-full border px-3 py-1 text-xs font-bold transition",
+                  l === level ? LEVEL_PILL[l].active : LEVEL_PILL[l].idle,
                 )}
               >
                 {LEVEL_NAMES[l]}
@@ -150,34 +186,34 @@ export function SubjectPanel({
           <span className="hidden h-5 w-px bg-border sm:inline-block" aria-hidden />
 
           <div className="flex flex-wrap gap-1.5">
-            {TEACHER_SUBJECTS.map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => onChangeSubject(s)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition",
-                  s === subject
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-background hover:bg-secondary",
-                )}
-              >
-                <span
+            {TEACHER_SUBJECTS.map((s) => {
+              const ui = subjectUi(s);
+              const Icon = ui.icon;
+              const isSelected = s === subject;
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => onChangeSubject(s)}
                   className={cn(
-                    "h-2 w-2 rounded-full",
-                    s === subject ? "bg-primary-foreground" : SUBJ_DOT[s],
+                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition",
+                    isSelected
+                      ? SUBJ_BG[s]
+                      : "border-border bg-card text-foreground hover:bg-secondary",
                   )}
-                />
-                {SUBJECT_NAMES[s]}
-              </button>
-            ))}
+                >
+                  <Icon className={cn("h-3.5 w-3.5", isSelected ? "text-white" : ui.text)} />
+                  {SUBJECT_NAMES[s]}
+                </button>
+              );
+            })}
           </div>
 
           <select
             aria-label="เลือกห้อง"
             value={effectiveRoom}
             onChange={(e) => onChangeRoom(e.target.value)}
-            className="ml-auto h-8 rounded-full border border-input bg-background px-3 text-xs font-medium"
+            className="ml-auto h-8 rounded-full border border-input bg-card px-3 text-xs font-medium"
           >
             <option value="all">ทุกห้อง ({LEVEL_NAMES[level]})</option>
             {levelRooms.map((r) => (
@@ -191,19 +227,31 @@ export function SubjectPanel({
 
       {/* Summary KPI Row */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <MetricBox label="นักเรียนในกลุ่ม" value={`${deep.scopedStudentCount} คน`} />
         <MetricBox
           label="เข้าสอบแล้ว"
-          value={`${deep.testedStudentCount} คน`}
-          sub={`${pctOfTotal(deep.testedStudentCount)}%`}
+          value={`${deep.testedStudentCount}/${deep.scopedStudentCount} คน`}
+          sub={
+            deep.scopedStudentCount > 0
+              ? `คิดเป็น ${pctOfTotal(deep.testedStudentCount)}% ของกลุ่ม`
+              : "ยังไม่มีนักเรียนในกลุ่มนี้"
+          }
+        />
+        <MetricBox
+          label="ยังไม่เข้าสอบ"
+          value={`${deep.distribution.notTested} คน`}
+          sub={
+            deep.scopedStudentCount > 0
+              ? `${pctOfTotal(deep.distribution.notTested)}% ของกลุ่ม`
+              : undefined
+          }
         />
         <MetricBox
           label="เฉลี่ย PRE ครั้งที่ 1"
-          value={deep.avgPre1 !== null ? `${deep.avgPre1}%` : "–"}
+          value={deep.avgPre1 !== null ? `${deep.avgPre1}%` : "ยังไม่มีคนสอบ"}
         />
         <MetricBox
           label="เฉลี่ยล่าสุด"
-          value={deep.avgLatest !== null ? `${deep.avgLatest}%` : "–"}
+          value={deep.avgLatest !== null ? `${deep.avgLatest}%` : "ยังไม่มีคนสอบ"}
           sub={deep.avgLatest !== null ? levelOf(deep.avgLatest) : undefined}
         />
       </div>
@@ -212,7 +260,8 @@ export function SubjectPanel({
       <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
         <h2 className="font-display text-lg">การกระจายระดับคุณภาพผู้เรียน</h2>
         <p className="text-xs text-muted-foreground">
-          จำแนกจากคะแนนสอบล่าสุด (PRE O-NET / ข้อสอบเต็มชุด ไม่รวมการฝึก)
+          จำแนกจากคะแนนสอบล่าสุด (PRE O-NET / ข้อสอบเต็มชุด ไม่รวมการฝึก) · ทั้งหมด {deep.scopedStudentCount}{" "}
+          คน
         </p>
 
         <div className="mt-3 flex h-3.5 w-full overflow-hidden rounded-full bg-secondary">
@@ -279,7 +328,7 @@ export function SubjectPanel({
         <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
           <h2 className="font-display text-lg">วิเคราะห์รายสาระการเรียนรู้</h2>
           <p className="text-xs text-muted-foreground">
-            ร้อยละตอบถูกจากผลสอบในขอบเขตที่เลือก (สีเขียว ดี ≥75% · สีเหลือง พอใช้ 50–74% · สีแดง อ่อน &lt;50%)
+            ร้อยละตอบถูกจากผลสอบในขอบเขตที่เลือก (สีน้ำเงิน ดี ≥75% · สีเหลือง พอใช้ 50–74% · สีแดง อ่อน &lt;50%)
           </p>
           <div className="mt-4 space-y-3.5">
             {deep.strands.map((s) => (
@@ -295,7 +344,7 @@ export function SubjectPanel({
                         </span>
                       </>
                     ) : (
-                      <span className="text-muted-foreground">ยังไม่มีข้อมูล</span>
+                      <span className="text-muted-foreground">ยังไม่มีคนสอบ</span>
                     )}
                   </span>
                 </div>
@@ -316,7 +365,7 @@ export function SubjectPanel({
             เรียงจากร้อยละตอบถูกน้อยที่สุดไปมากที่สุด (เฉพาะผลสอบจริง/PRE)
           </p>
           {!deep.weakTopics.length ? (
-            <p className="mt-4 text-sm text-muted-foreground">ยังไม่มีข้อมูลผลสอบในวิชานี้สำหรับกลุ่มที่เลือก</p>
+            <p className="mt-4 text-sm text-muted-foreground">ยังไม่มีคนสอบในวิชานี้สำหรับกลุ่มที่เลือก</p>
           ) : (
             <ol className="mt-3 divide-y divide-border text-sm">
               {deep.weakTopics.map((t, idx) => (
@@ -363,7 +412,7 @@ export function SubjectPanel({
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <h2 className="font-display text-lg">
-                คะแนนนักเรียนในวิชานี้ ({deep.studentRows.length} คน)
+                คะแนนนักเรียนในวิชานี้ ({deep.testedStudentCount}/{deep.studentRows.length} คนเข้าสอบแล้ว)
               </h2>
               <p className="text-xs text-muted-foreground">
                 เรียงจากคะแนนล่าสุดน้อยไปมาก เพื่อช่วยครูระบุนักเรียนที่ต้องดูแลเป็นพิเศษ
@@ -446,7 +495,7 @@ export function SubjectPanel({
         </section>
       )}
 
-      {/* Collapsible Annual Results (Tucked away so 0-attempt annual exams don't confuse teachers) */}
+      {/* Collapsible Annual Results */}
       <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-paper">
         <button
           type="button"
@@ -468,7 +517,7 @@ export function SubjectPanel({
               annualCount > 0 ? "bg-primary/15 text-primary" : "bg-secondary text-muted-foreground",
             )}
           >
-            {annualCount > 0 ? `${annualCount} ครั้ง` : "ยังไม่มีผลสอบรายปี"}
+            {annualCount > 0 ? `${annualCount} ครั้ง` : "ยังไม่มีคนสอบรายปี"}
           </span>
         </button>
         {showAnnual && (
@@ -498,7 +547,7 @@ function MetricBox({
   return (
     <div className="rounded-2xl border border-border bg-card p-3.5 shadow-paper">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-0.5 font-display text-2xl">{value}</p>
+      <p className="mt-0.5 font-display text-xl sm:text-2xl">{value}</p>
       {sub && <p className="text-[11px] text-muted-foreground">{sub}</p>}
     </div>
   );

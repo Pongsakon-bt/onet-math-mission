@@ -4,11 +4,15 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { TPerson } from "@/components/teacher/ClassTools";
 import type { Level } from "@/data/catalog";
-import {
-  computeRoomProgress,
-  type TeacherAttemptRow,
-  type TeacherStudent,
-} from "@/lib/teacher-stats";
+import { classLabel } from "@/lib/assignments";
+import { targetLevelForGrade, type TeacherStudent } from "@/lib/teacher-stats";
+import { cn } from "@/lib/utils";
+
+const LEVEL_NAMES: Record<Level, string> = { p6: "ป.6", m3: "ม.3" };
+const LEVEL_BADGE: Record<Level, string> = {
+  p6: "bg-level-p6 text-level-p6-strong border border-level-p6-strong/30",
+  m3: "bg-level-m3 text-level-m3-strong border border-level-m3-strong/35",
+};
 
 export interface StaffPanelProps {
   schoolCode: string;
@@ -22,17 +26,16 @@ export interface StaffPanelProps {
   } | null;
   teachers: TPerson[];
   students: TeacherStudent[];
-  rows: TeacherAttemptRow[];
   onSelectRoom?: (room: string, level: Level) => void;
 }
 
+/** Focused school administration view: OBEC code copy card, school metadata, teachers list, and compact room headcount list. */
 export function StaffPanel({
   schoolCode,
   schoolName,
   school,
   teachers,
   students,
-  rows,
   onSelectRoom,
 }: StaffPanelProps) {
   const [copied, setCopied] = useState(false);
@@ -48,10 +51,26 @@ export function StaffPanel({
     }
   };
 
-  const activeCount = useMemo(() => students.filter((s) => s.active).length, [students]);
-  const inactiveCount = students.length - activeCount;
+  const activeStudents = useMemo(() => students.filter((s) => s.active), [students]);
+  const inactiveCount = students.length - activeStudents.length;
 
-  const rooms = useMemo(() => computeRoomProgress(students, rows), [students, rows]);
+  const rooms = useMemo(() => {
+    const map = new Map<string, { level: Level; active: number; inactive: number }>();
+    for (const s of students) {
+      const label = classLabel(s.grade, s.room);
+      const entry = map.get(label) ?? {
+        level: targetLevelForGrade(s.grade),
+        active: 0,
+        inactive: 0,
+      };
+      if (s.active) entry.active += 1;
+      else entry.inactive += 1;
+      map.set(label, entry);
+    }
+    return [...map.entries()]
+      .sort(([a], [b]) => a.localeCompare(b, "th", { numeric: true }))
+      .map(([room, data]) => ({ room, ...data }));
+  }, [students]);
 
   return (
     <div className="space-y-4">
@@ -94,10 +113,10 @@ export function StaffPanel({
         )}
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-5">
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6 lg:col-span-2">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
           <h2 className="flex items-center gap-2 font-display text-lg">
-            <School className="h-5 w-5 text-primary" /> ครูในโรงเรียน ({teachers.length})
+            <School className="h-5 w-5 text-primary" /> ครูในโรงเรียน ({teachers.length} คน)
           </h2>
           {!teachers.length ? (
             <p className="mt-3 text-sm text-muted-foreground">ยังไม่มีรายชื่อครู</p>
@@ -117,69 +136,52 @@ export function StaffPanel({
           )}
         </section>
 
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6 lg:col-span-3">
+        <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="flex items-center gap-2 font-display text-lg">
-              <Users className="h-5 w-5 text-primary" /> สรุปห้องเรียน ({rooms.length} ห้อง)
+              <Users className="h-5 w-5 text-primary" /> ห้องเรียนในระบบ ({rooms.length} ห้อง)
             </h2>
             <p className="text-xs text-muted-foreground">
-              นักเรียนที่ใช้งาน {activeCount} คน{inactiveCount > 0 ? ` · ปิดบัญชี ${inactiveCount} คน` : ""}
+              ใช้งาน {activeStudents.length} คน
+              {inactiveCount > 0 ? ` · ปิดบัญชี ${inactiveCount} คน` : ""}
             </p>
           </div>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            คลิกชื่อห้องเพื่อเปิดรายชื่อนักเรียนในห้องนั้น (ดูความคืบหน้า PRE ได้ในหมวดภาพรวม)
+          </p>
 
           {!rooms.length ? (
             <p className="mt-3 text-sm text-muted-foreground">
               ยังไม่มีนักเรียนสมัคร ให้นักเรียนสมัครด้วยรหัสโรงเรียน <b>{schoolCode}</b>
             </p>
           ) : (
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full min-w-[440px] text-sm">
-                <thead>
-                  <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                    <th className="py-2">ห้อง</th>
-                    <th className="py-2">นักเรียน</th>
-                    <th className="py-2">เริ่มสอบ PRE (≥1 วิชา)</th>
-                    <th className="py-2">ครบ 4 วิชา</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {rooms.map((r) => (
-                    <tr key={r.room} className="hover:bg-secondary/40">
-                      <td className="py-2 font-semibold">
-                        {onSelectRoom ? (
-                          <button
-                            type="button"
-                            onClick={() => onSelectRoom(r.room, r.level)}
-                            className="text-primary underline-offset-2 hover:underline"
-                          >
-                            {r.room}
-                          </button>
-                        ) : (
-                          r.room
+            <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {rooms.map((r) => (
+                <li key={r.room}>
+                  <button
+                    type="button"
+                    onClick={() => onSelectRoom?.(r.room, r.level)}
+                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-border bg-background/70 px-3 py-2.5 text-left text-sm transition hover:bg-secondary/60"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-primary">{r.room}</span>
+                      <span
+                        className={cn(
+                          "rounded-full px-2 py-0.5 text-[11px] font-bold",
+                          LEVEL_BADGE[r.level],
                         )}
-                      </td>
-                      <td className="py-2">{r.studentCount} คน</td>
-                      <td className="py-2">
-                        {r.startedPre1Count} คน{" "}
-                        <span className="text-xs text-muted-foreground">
-                          ({Math.round((r.startedPre1Count / Math.max(1, r.studentCount)) * 100)}%)
-                        </span>
-                      </td>
-                      <td className="py-2">
-                        <span className="font-semibold">{r.completedAll4Pre1Count} คน</span>{" "}
-                        <span className="text-xs text-muted-foreground">
-                          (
-                          {Math.round(
-                            (r.completedAll4Pre1Count / Math.max(1, r.studentCount)) * 100,
-                          )}
-                          %)
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                      >
+                        {LEVEL_NAMES[r.level]}
+                      </span>
+                    </div>
+                    <span className="text-xs text-muted-foreground">
+                      <b className="text-foreground">{r.active}</b> คน
+                      {r.inactive > 0 ? ` (ปิด ${r.inactive})` : ""}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
         </section>
       </div>

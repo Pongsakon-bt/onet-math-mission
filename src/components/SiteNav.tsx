@@ -20,26 +20,60 @@ export function SiteNav({ level }: { level?: Level }) {
         <div className="flex items-center gap-2">
           <BrandHomeLink compact showName />
         </div>
-        <nav aria-label="เมนูหลัก" className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center justify-center gap-1 lg:col-span-1 lg:row-start-auto lg:gap-2">
-          <Link to="/" activeOptions={{ exact: true }} className="rounded-md px-3 py-2 text-sm font-semibold text-nav-muted transition-colors hover:bg-nav-hover hover:text-nav-text data-[status=active]:bg-nav-active data-[status=active]:text-nav-text">หน้าหลัก</Link>
+        <nav
+          aria-label="เมนูหลัก"
+          className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center justify-center gap-1 lg:col-span-1 lg:row-start-auto lg:gap-2"
+        >
+          <Link
+            to="/"
+            activeOptions={{ exact: true }}
+            className="rounded-md px-3 py-2 text-sm font-semibold text-nav-muted transition-colors hover:bg-nav-hover hover:text-nav-text data-[status=active]:bg-nav-active data-[status=active]:text-nav-text"
+          >
+            หน้าหลัก
+          </Link>
           {TABS.map((t) => (
-            <Link key={t.to} to={t.to}
-              className="rounded-md px-3 py-2 text-center text-sm font-semibold text-nav-muted transition-colors hover:bg-nav-hover hover:text-nav-text data-[status=active]:bg-nav-active data-[status=active]:text-nav-text">
+            <Link
+              key={t.to}
+              to={t.to}
+              className="rounded-md px-3 py-2 text-center text-sm font-semibold text-nav-muted transition-colors hover:bg-nav-hover hover:text-nav-text data-[status=active]:bg-nav-active data-[status=active]:text-nav-text"
+            >
               <span className="sm:hidden">{t.short}</span>
               <span className="hidden sm:inline">{t.full}</span>
             </Link>
           ))}
-          <a href="/downloads/cool-quiz-onet-manual.pdf" target="_blank" rel="noopener" title="คู่มือการใช้งาน (PDF)"
-            className="inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-semibold text-nav-muted transition-colors hover:bg-nav-hover hover:text-nav-text">
-            <BookOpen className="h-4 w-4" /><span>คู่มือ</span>
+          <a
+            href="/downloads/cool-quiz-onet-manual.pdf"
+            target="_blank"
+            rel="noopener"
+            title="คู่มือการใช้งาน (PDF)"
+            className="inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-semibold text-nav-muted transition-colors hover:bg-nav-hover hover:text-nav-text"
+          >
+            <BookOpen className="h-4 w-4" />
+            <span>คู่มือ</span>
           </a>
           <FeedbackButton />
         </nav>
         <div className="flex min-w-0 items-center justify-end gap-2">
-          {canShowDashboard(account) && <Link to="/dashboard" search={{ level: level ?? "p6", subject: "math" }} aria-label="แดชบอร์ดของฉัน"
-            title="แดชบอร์ดของฉัน" className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-2 text-sm font-semibold text-nav-muted transition-colors hover:bg-nav-hover hover:text-nav-text">
-            <BarChart3 className="h-4 w-4" /><span className="hidden md:inline">แดชบอร์ดของฉัน</span>
-          </Link>}
+          {canShowDashboard(account) && (
+            <Link
+              to="/dashboard"
+              search={{ level: level ?? "p6", subject: "math" }}
+              aria-label={account?.role === "teacher" ? "ผลฝึกของฉัน (มุมมองนักเรียน)" : "แดชบอร์ดของฉัน"}
+              title={account?.role === "teacher" ? "ผลฝึกของฉัน (มุมมองนักเรียน)" : "แดชบอร์ดของฉัน"}
+              className={
+                account?.role === "teacher"
+                  ? "inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium text-nav-muted/75 transition-colors hover:bg-nav-hover hover:text-nav-text"
+                  : "inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-2 text-sm font-semibold text-nav-muted transition-colors hover:bg-nav-hover hover:text-nav-text"
+              }
+            >
+              <BarChart3 className="h-4 w-4" />
+              <span
+                className={account?.role === "teacher" ? "hidden xl:inline" : "hidden md:inline"}
+              >
+                {account?.role === "teacher" ? "ผลฝึกส่วนตัว" : "แดชบอร์ดของฉัน"}
+              </span>
+            </Link>
+          )}
           <AccountChip tone="navigation" />
         </div>
       </div>

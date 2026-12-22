@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { BookOpen, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageShell } from "@/components/PageShell";
+import { subjectUi } from "@/components/subject-ui";
 import { supabase } from "@/integrations/supabase/client";
 import { useAccount } from "@/lib/session";
 import { resetStudentPassword } from "@/lib/accounts.functions";
@@ -30,10 +31,28 @@ import { EssaysPanel, type TeacherEssayRow } from "@/components/teacher/EssaysPa
 import { StaffPanel } from "@/components/teacher/StaffPanel";
 import { ReportsPanel } from "@/components/teacher/ReportsPanel";
 
+const VALID_TABS: readonly TeacherTab[] = [
+  "overview",
+  "subject",
+  "students",
+  "essays",
+  "tutoring",
+  "resources",
+  "staff",
+  "reports",
+];
+
+function parseTab(v: unknown): TeacherTab | undefined {
+  return typeof v === "string" && (VALID_TABS as readonly string[]).includes(v)
+    ? (v as TeacherTab)
+    : undefined;
+}
+
 export const Route = createFileRoute("/_authenticated/teacher")({
   head: () => {
-    const title = "หน้าครู · แดชบอร์ดโรงเรียน · PRE O-NET";
-    const description = "แดชบอร์ดครู 8 หมวด ติดตามผลสอบ วิเคราะห์รายวิชา ตรวจข้อเขียน และออกรายงาน PDF";
+    const title = "แดชบอร์ดโรงเรียน · PRE O-NET";
+    const description =
+      "แดชบอร์ดโรงเรียน 8 หมวด ติดตามผลสอบ วิเคราะห์รายวิชา ตรวจข้อเขียน และออกรายงาน PDF";
     return {
       meta: [
         { title },
@@ -45,15 +64,28 @@ export const Route = createFileRoute("/_authenticated/teacher")({
       ],
     };
   },
+  validateSearch: (s: Record<string, unknown>): { tab?: TeacherTab | undefined } => ({
+    tab: parseTab(s["tab"]),
+  }),
   component: TeacherPage,
 });
 
 const LEVEL_NAMES: Record<Level, string> = { p6: "ป.6", m3: "ม.3" };
-const SUBJ_DOT: Record<Subject, string> = {
-  math: "bg-subj-math",
-  thai: "bg-subj-thai",
-  eng: "bg-subj-eng",
-  sci: "bg-subj-sci",
+const LEVEL_PILL: Record<Level, { active: string; idle: string }> = {
+  p6: {
+    active: "border-level-p6-strong bg-level-p6-strong text-white shadow-sm",
+    idle: "border-level-p6-strong/30 bg-level-p6/60 text-level-p6-strong hover:bg-level-p6",
+  },
+  m3: {
+    active: "border-level-m3-strong bg-level-m3-strong text-white shadow-sm",
+    idle: "border-level-m3-strong/35 bg-level-m3/60 text-level-m3-strong hover:bg-level-m3",
+  },
+};
+const SUBJ_BG: Record<Subject, string> = {
+  math: "bg-subj-math border-subj-math text-white shadow-sm",
+  thai: "bg-subj-thai border-subj-thai text-white shadow-sm",
+  eng: "bg-subj-eng border-subj-eng text-white shadow-sm",
+  sci: "bg-subj-sci border-subj-sci text-white shadow-sm",
 };
 
 type SchoolMeta = {
@@ -67,7 +99,14 @@ type SchoolMeta = {
 function TeacherPage() {
   const acc = useAccount();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<TeacherTab>("overview");
+  const routeNavigate = Route.useNavigate();
+  const search = Route.useSearch();
+  const tab: TeacherTab = search.tab ?? "overview";
+
+  const setTab = (next: TeacherTab) => {
+    void routeNavigate({ search: { tab: next === "overview" ? undefined : next }, replace: true });
+  };
+
   const [students, setStudents] = useState<Student[]>([]);
   const [rows, setRows] = useState<Row[]>([]);
   const [essays, setEssays] = useState<TeacherEssayRow[]>([]);
@@ -223,7 +262,7 @@ function TeacherPage() {
 
   if (acc === undefined) {
     return (
-      <PageShell title="หน้าครู">
+      <PageShell title="แดชบอร์ดโรงเรียน">
         <div className="flex flex-1 items-center justify-center text-muted-foreground">
           กำลังโหลด...
         </div>
@@ -233,7 +272,7 @@ function TeacherPage() {
 
   if (!acc || acc.role !== "teacher") {
     return (
-      <PageShell title="หน้าครู">
+      <PageShell title="แดชบอร์ดโรงเรียน">
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
           <p>หน้านี้สำหรับครู กรุณาเข้าสู่ระบบด้วยบัญชีครู</p>
           <Button asChild>
@@ -247,8 +286,8 @@ function TeacherPage() {
   const teacherFullName = `${acc.first} ${acc.last}`;
 
   return (
-    <PageShell title="หน้าครู" sub={`โรงเรียน${acc.schoolName}`} navigation level={level}>
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+    <PageShell title="แดชบอร์ดโรงเรียน" sub={`โรงเรียน${acc.schoolName}`} navigation level={level}>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
         <TeacherSidebar
           activeTab={tab}
           onSelect={setTab}
@@ -258,7 +297,7 @@ function TeacherPage() {
           onSignOut={() => void signOut()}
         />
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <TeacherMobileNav
             activeTab={tab}
             onSelect={setTab}
@@ -284,6 +323,7 @@ function TeacherPage() {
                     setTab("subject");
                   }}
                   onOpenEssays={() => setTab("essays")}
+                  onOpenStudents={() => setTab("students")}
                   onSelectRoom={(r, l) => {
                     setLevel(l);
                     setRoom(r);
@@ -357,17 +397,15 @@ function TeacherPage() {
                       จัดการลิงก์สื่อการเรียนรู้ของโรงเรียนได้สูงสุด 3 ช่องต่อหัวข้อ แยกตามระดับชั้นและรายวิชา
                     </p>
                     <div className="mt-4 flex flex-wrap items-center gap-2">
-                      <div className="flex items-center gap-1 rounded-full bg-secondary/70 p-1">
+                      <div className="flex items-center gap-1.5">
                         {TEACHER_LEVELS.map((l) => (
                           <button
                             key={l}
                             type="button"
                             onClick={() => setLevel(l)}
                             className={cn(
-                              "rounded-full px-3 py-1 text-xs font-semibold transition",
-                              l === level
-                                ? "bg-primary text-primary-foreground shadow-sm"
-                                : "text-foreground/80 hover:text-foreground",
+                              "rounded-full border px-3 py-1 text-xs font-bold transition",
+                              l === level ? LEVEL_PILL[l].active : LEVEL_PILL[l].idle,
                             )}
                           >
                             {LEVEL_NAMES[l]}
@@ -376,27 +414,29 @@ function TeacherPage() {
                       </div>
                       <span className="hidden h-5 w-px bg-border sm:inline-block" aria-hidden />
                       <div className="flex flex-wrap gap-1.5">
-                        {TEACHER_SUBJECTS.map((s) => (
-                          <button
-                            key={s}
-                            type="button"
-                            onClick={() => setSubject(s)}
-                            className={cn(
-                              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition",
-                              s === subject
-                                ? "border-primary bg-primary text-primary-foreground"
-                                : "border-border bg-background hover:bg-secondary",
-                            )}
-                          >
-                            <span
+                        {TEACHER_SUBJECTS.map((s) => {
+                          const ui = subjectUi(s);
+                          const Icon = ui.icon;
+                          const isSelected = s === subject;
+                          return (
+                            <button
+                              key={s}
+                              type="button"
+                              onClick={() => setSubject(s)}
                               className={cn(
-                                "h-2 w-2 rounded-full",
-                                s === subject ? "bg-primary-foreground" : SUBJ_DOT[s],
+                                "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition",
+                                isSelected
+                                  ? SUBJ_BG[s]
+                                  : "border-border bg-card text-foreground hover:bg-secondary",
                               )}
-                            />
-                            {SUBJECT_NAMES[s]}
-                          </button>
-                        ))}
+                            >
+                              <Icon
+                                className={cn("h-3.5 w-3.5", isSelected ? "text-white" : ui.text)}
+                              />
+                              {SUBJECT_NAMES[s]}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   </section>
@@ -411,7 +451,6 @@ function TeacherPage() {
                   school={school}
                   teachers={teachers}
                   students={students}
-                  rows={rows}
                   onSelectRoom={(r, l) => {
                     setLevel(l);
                     setRoom(r);

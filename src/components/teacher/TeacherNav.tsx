@@ -57,33 +57,33 @@ const TEACHER_NAV_GROUPS: NavGroup[] = [
 export interface TeacherNavProps {
   activeTab: TeacherTab;
   onSelect: (tab: TeacherTab) => void;
-  pendingEssays: number;
+  pendingEssays?: number | undefined;
   teacherName: string;
   schoolName: string;
-  onSignOut: () => void;
+  onSignOut?: (() => void) | undefined;
 }
 
-/** Desktop left sidebar + mobile horizontal scrollable category bar for the 8-module teacher dashboard. */
+/** Pinned desktop left sidebar for the 8-module school dashboard. */
 export function TeacherSidebar({
   activeTab,
   onSelect,
-  pendingEssays,
+  pendingEssays = 0,
   teacherName,
   schoolName,
   onSignOut,
 }: TeacherNavProps) {
   return (
     <aside
-      aria-label="เมนูแดชบอร์ดครู"
-      className="no-print hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col border-r border-border bg-card/90"
+      aria-label="เมนูแดชบอร์ดโรงเรียน"
+      className="no-print hidden lg:sticky lg:top-0 lg:flex lg:h-full lg:w-64 lg:shrink-0 lg:flex-col lg:overflow-hidden border-r border-border bg-card/95"
     >
-      <div className="border-b border-border px-4 py-4">
-        <p className="text-xs font-medium text-muted-foreground">แดชบอร์ดครู</p>
+      <div className="shrink-0 border-b border-border px-4 py-4">
+        <p className="text-xs font-semibold text-primary">แดชบอร์ดโรงเรียน</p>
         <p className="mt-0.5 truncate font-display text-base leading-snug">โรงเรียน{schoolName}</p>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">ครู{teacherName}</p>
       </div>
 
-      <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+      <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 py-4">
         {TEACHER_NAV_GROUPS.map((group) => (
           <div key={group.title}>
             <p className="mb-1.5 px-2.5 text-[11px] font-semibold tracking-wide text-muted-foreground">
@@ -130,23 +130,26 @@ export function TeacherSidebar({
         ))}
       </nav>
 
-      <div className="border-t border-border p-3">
-        <Button variant="outline" size="sm" className="w-full justify-start" onClick={onSignOut}>
-          <LogOut className="h-4 w-4" /> ออกจากระบบ
-        </Button>
-      </div>
+      {onSignOut && (
+        <div className="shrink-0 border-t border-border p-3">
+          <Button variant="outline" size="sm" className="w-full justify-start" onClick={onSignOut}>
+            <LogOut className="h-4 w-4" /> ออกจากระบบ
+          </Button>
+        </div>
+      )}
     </aside>
   );
 }
 
+/** Mobile sticky horizontal scrollable category bar for the 8-module school dashboard. */
 export function TeacherMobileNav({
   activeTab,
   onSelect,
-  pendingEssays,
+  pendingEssays = 0,
   onSignOut,
 }: Pick<TeacherNavProps, "activeTab" | "onSelect" | "pendingEssays" | "onSignOut">) {
   return (
-    <div className="no-print sticky top-0 z-20 border-b border-border bg-card/95 backdrop-blur lg:hidden">
+    <div className="no-print sticky top-0 z-20 shrink-0 border-b border-border bg-card/95 backdrop-blur lg:hidden">
       <div className="flex items-center gap-2 overflow-x-auto px-3 py-2.5">
         {TEACHER_NAV_GROUPS.map((group, gi) => (
           <div key={group.title} className="flex shrink-0 items-center gap-1.5">
@@ -187,16 +190,20 @@ export function TeacherMobileNav({
             })}
           </div>
         ))}
-        <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden />
-        <button
-          type="button"
-          onClick={onSignOut}
-          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-background px-2.5 py-1.5 text-xs text-muted-foreground hover:bg-secondary"
-          aria-label="ออกจากระบบ"
-        >
-          <LogOut className="h-3.5 w-3.5" />
-          <span>ออก</span>
-        </button>
+        {onSignOut && (
+          <>
+            <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden />
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-background px-2.5 py-1.5 text-xs text-muted-foreground hover:bg-secondary"
+              aria-label="ออกจากระบบ"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>ออก</span>
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

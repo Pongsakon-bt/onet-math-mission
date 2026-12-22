@@ -5,6 +5,7 @@ import {
   computeSchoolOverviewStats,
   computeStudentMatrix,
   computeSubjectDeepDive,
+  computeTeacherActionItems,
   matchesRoomFilter,
   studentSubjectExamSummary,
   targetLevelForGrade,
@@ -359,6 +360,8 @@ describe("computeRoomProgress", () => {
         completedAll4Pre1Count: 1,
         // (80 + 60 + 60 + 80 + 40) / 5 = 64
         avgPre1: 64,
+        crossLevelPre1Count: 0,
+        crossLevelTarget: null,
       },
       {
         room: "ม.3/2",
@@ -367,6 +370,8 @@ describe("computeRoomProgress", () => {
         startedPre1Count: 0,
         completedAll4Pre1Count: 0,
         avgPre1: null,
+        crossLevelPre1Count: 1,
+        crossLevelTarget: "p6",
       },
       {
         room: "ยังไม่ระบุชั้น",
@@ -375,6 +380,8 @@ describe("computeRoomProgress", () => {
         startedPre1Count: 0,
         completedAll4Pre1Count: 0,
         avgPre1: null,
+        crossLevelPre1Count: 0,
+        crossLevelTarget: null,
       },
     ]);
   });
@@ -890,6 +897,122 @@ describe("computeSchoolExecutiveReport", () => {
       pre1: null,
       now: null,
       delta: null,
+    });
+  });
+});
+
+describe("computeTeacherActionItems", () => {
+  it("computes active-only pending essays, incomplete PRE1, cross-level exams, and weakest strand", () => {
+    const rows: TeacherAttemptRow[] = [
+      // s1 (p6/1) completes all 4 p6 PRE1 subjects
+      {
+        id: "a1",
+        ms: null,
+        user_id: "s1",
+        kind: "pre1",
+        level: "p6",
+        subject: "math",
+        label: "PRE 1",
+        at: "2026-12-20T00:00:00Z",
+        items: makeItems(3, 10, "จำนวนและพีชคณิต", "เศษส่วน"),
+      },
+      {
+        id: "a2",
+        ms: null,
+        user_id: "s1",
+        kind: "pre1",
+        level: "p6",
+        subject: "thai",
+        label: "PRE 1",
+        at: "2026-12-20T00:00:00Z",
+        items: makeItems(3, 10, "การอ่าน", "จับใจความ"),
+      },
+      {
+        id: "a3",
+        ms: null,
+        user_id: "s1",
+        kind: "pre1",
+        level: "p6",
+        subject: "eng",
+        label: "PRE 1",
+        at: "2026-12-20T00:00:00Z",
+        items: makeItems(6, 20, "การอ่านจับใจความ", "Reading"),
+      },
+      {
+        id: "a4",
+        ms: null,
+        user_id: "s1",
+        kind: "pre1",
+        level: "p6",
+        subject: "sci",
+        label: "PRE 1",
+        at: "2026-12-20T00:00:00Z",
+        items: makeItems(7, 10, "โลกและอวกาศ", "ดวงจันทร์"),
+      },
+      // s1 also does a drill in m3 — drills do NOT count as crossLevelStudents
+      {
+        id: "d1",
+        ms: null,
+        user_id: "s1",
+        kind: "drill",
+        level: "m3",
+        subject: "math",
+        label: "ฝึก",
+        at: "2026-12-21T00:00:00Z",
+        items: makeItems(0, 10, "สถิติและความน่าจะเป็น", "สถิติ"),
+      },
+      // s2 (m3/1) takes a p6 full exam (cross-level!) and has not completed m3 PRE1
+      {
+        id: "b1",
+        ms: null,
+        user_id: "s2",
+        kind: "full",
+        level: "p6",
+        subject: "math",
+        label: "O-NET 68",
+        at: "2026-12-21T00:00:00Z",
+        items: makeItems(8, 10, "การวัดและเรขาคณิต", "พื้นที่"),
+      },
+      // s3 (inactive) has 0% exam and cross-level exam — must be excluded
+      {
+        id: "x1",
+        ms: null,
+        user_id: "s3",
+        kind: "pre1",
+        level: "m3",
+        subject: "math",
+        label: "PRE 1",
+        at: "2026-12-21T00:00:00Z",
+        items: makeItems(0, 10, "จำนวนและพีชคณิต", "สมการ"),
+      },
+    ];
+    const pending = new Map([
+      ["s1", 2],
+      ["s3", 5],
+    ]);
+
+    const actions = computeTeacherActionItems(students, rows, pending);
+    expect(actions).toEqual({
+      pendingEssays: 2,
+      incompletePre1Students: 1, // only s2 (s1 completed all 4, s3 is inactive)
+      crossLevelStudents: 1, // only s2 (s1 only had a drill in m3, s3 is inactive)
+      // Tie at 30% between p6 math (n=10), p6 thai (n=10), p6 eng (n=20) -> highest n wins!
+      weakestStrand: {
+        level: "p6",
+        subject: "eng",
+        strand: "การอ่านจับใจความ",
+        n: 20,
+        pct: 30,
+      },
+    });
+  });
+
+  it("returns zeroed action items and null weakestStrand on empty data", () => {
+    expect(computeTeacherActionItems([], [], new Map())).toEqual({
+      pendingEssays: 0,
+      incompletePre1Students: 0,
+      crossLevelStudents: 0,
+      weakestStrand: null,
     });
   });
 });
