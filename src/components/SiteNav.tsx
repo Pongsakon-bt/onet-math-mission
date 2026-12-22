@@ -12,7 +12,7 @@ const TABS: { to: "/p6" | "/m3"; short: string; full: string }[] = [
   { to: "/m3", short: "ม.3", full: "มัธยมศึกษาปีที่ 3" },
 ];
 
-export function SiteNav({ level }: { level?: Level }) {
+export function SiteNav(_props: { level?: Level }) {
   const account = useAccount();
   return (
     <header className="sticky top-0 z-30 border-b border-nav-hover bg-nav-surface text-nav-text">
@@ -57,7 +57,7 @@ export function SiteNav({ level }: { level?: Level }) {
           {canShowDashboard(account) && (
             <Link
               to="/dashboard"
-              search={{ level: level ?? "p6", subject: "math" }}
+              search={{}}
               aria-label={account?.role === "teacher" ? "ผลฝึกของฉัน (มุมมองนักเรียน)" : "แดชบอร์ดของฉัน"}
               title={account?.role === "teacher" ? "ผลฝึกของฉัน (มุมมองนักเรียน)" : "แดชบอร์ดของฉัน"}
               className={

@@ -67,9 +67,22 @@ const KIND: Record<Attempt["kind"], string> = {
   pre2: "PRE O-NET ครั้งที่ 2",
 };
 
-const LEVEL_BADGE: Record<Level, string> = {
-  p6: "border-level-p6-strong/35 bg-level-p6 text-level-p6-strong",
-  m3: "border-level-m3-strong/40 bg-level-m3 text-level-m3-strong",
+const LEVEL_META: Record<
+  Level,
+  { short: string; full: string; activeBg: string; idleCls: string }
+> = {
+  p6: {
+    short: "ป.6",
+    full: "ประถมศึกษาปีที่ 6",
+    activeBg: "var(--level-p6-strong)",
+    idleCls: "border-level-p6-strong/35 bg-level-p6/70 text-level-p6-strong hover:bg-level-p6",
+  },
+  m3: {
+    short: "ม.3",
+    full: "มัธยมศึกษาปีที่ 3",
+    activeBg: "var(--nav-active)",
+    idleCls: "border-level-m3-strong/40 bg-level-m3/70 text-level-m3-strong hover:bg-level-m3",
+  },
 };
 
 const SUBJ_VAR: Record<Subject, string> = {
@@ -131,8 +144,8 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 function Dashboard() {
   const search = Route.useSearch();
   const account = useAccount();
-  const level: Level = search.level ?? targetLevelForGrade(account?.grade ?? null);
-  const otherLevel: Level = level === "p6" ? "m3" : "p6";
+  const myGradeLevel: Level | null = account?.grade ? targetLevelForGrade(account.grade) : null;
+  const level: Level = search.level ?? myGradeLevel ?? "p6";
   const subject: Subject = search.subject ?? "math";
   const tab: DashboardTab = search.tab ?? "overview";
 
@@ -267,26 +280,33 @@ function Dashboard() {
     >
       <main className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-5xl space-y-4 px-3 py-4 sm:px-4 sm:py-6">
-          {/* Profile Banner + Inline Sync Control */}
-          <section className="relative overflow-hidden rounded-2xl border border-border bg-primary p-5 text-primary-foreground shadow-paper sm:p-6">
+          {/* Profile Banner (Blue for ป.6, Orange for ม.3) + Inline Sync Control */}
+          <section
+            className="relative overflow-hidden rounded-2xl border border-border bg-primary p-5 text-primary-foreground shadow-paper transition-colors duration-300 sm:p-6"
+            style={
+              level === "m3"
+                ? { backgroundColor: "var(--nav-active)", color: "#ffffff" }
+                : undefined
+            }
+          >
             <div
               aria-hidden
-              className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-primary-foreground/10"
+              className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-white/10"
             />
             <div
               aria-hidden
-              className="pointer-events-none absolute -bottom-12 right-24 size-28 rounded-full bg-primary-foreground/10"
+              className="pointer-events-none absolute -bottom-12 right-24 size-28 rounded-full bg-white/10"
             />
             <div className="relative flex items-center gap-4">
-              <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary-foreground/15 font-display text-2xl">
+              <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-white/20 font-display text-2xl">
                 {account?.first?.[0] ?? <UserRound className="size-7" />}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-xs opacity-80">แดชบอร์ดของฉัน</p>
+                <p className="text-xs opacity-85">แดชบอร์ดของฉัน</p>
                 <h1 className="truncate font-display text-2xl">
                   {account ? `${account.first} ${account.last}`.trim() : "นักเรียน"}
                 </h1>
-                <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm opacity-90">
+                <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm opacity-95">
                   <span className="inline-flex items-center gap-1">
                     <GraduationCap className="size-4" />
                     {account?.role === "admin"
@@ -304,50 +324,77 @@ function Dashboard() {
               {account && account.role !== "admin" && <EditProfileDialog account={account} />}
             </div>
 
-            <div className="relative mt-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-background/15 px-2.5 py-1 text-xs">
-                  {synced ? (
-                    <>
-                      <Cloud className="size-3.5 text-success" aria-hidden /> ซิงก์ข้อมูลแล้ว
-                    </>
-                  ) : (
-                    <>
-                      <CloudOff className="size-3.5 opacity-75" aria-hidden /> ยังไม่ซิงก์
-                    </>
-                  )}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void manualSync()}
-                  disabled={syncing}
-                  className="inline-flex items-center gap-1 rounded-full border border-primary-foreground/25 bg-primary-foreground/10 px-2.5 py-1 text-xs font-medium transition hover:bg-primary-foreground/20 disabled:opacity-60"
-                >
-                  <RefreshCw className={cn("size-3", syncing && "animate-spin")} />
-                  {syncing ? "กำลังซิงก์..." : "ซิงก์ผลสอบอีกครั้ง"}
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span
-                  className={cn(
-                    "rounded-full border px-3 py-0.5 font-display text-xs font-bold",
-                    LEVEL_BADGE[level],
-                  )}
-                >
-                  ระดับ {LEVEL_NAMES[level]}
-                </span>
-                <Link
-                  to="/dashboard"
-                  search={{ level: otherLevel, subject, tab }}
-                  replace
-                  className="text-xs text-primary-foreground/80 underline decoration-primary-foreground/40 underline-offset-2 transition hover:text-primary-foreground"
-                >
-                  สลับดู {LEVEL_NAMES[otherLevel]}
-                </Link>
-              </div>
+            <div className="relative mt-3 flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-black/15 px-2.5 py-1 text-xs">
+                {synced ? (
+                  <>
+                    <Cloud className="size-3.5 text-white" aria-hidden /> ซิงก์ข้อมูลแล้ว
+                  </>
+                ) : (
+                  <>
+                    <CloudOff className="size-3.5 opacity-80" aria-hidden /> ยังไม่ซิงก์
+                  </>
+                )}
+              </span>
+              <button
+                type="button"
+                onClick={() => void manualSync()}
+                disabled={syncing}
+                className="inline-flex items-center gap-1 rounded-full border border-white/30 bg-white/15 px-2.5 py-1 text-xs font-medium text-white transition hover:bg-white/25 disabled:opacity-60"
+              >
+                <RefreshCw className={cn("size-3", syncing && "animate-spin")} />
+                {syncing ? "กำลังซิงก์..." : "ซิงก์ผลสอบอีกครั้ง"}
+              </button>
             </div>
           </section>
+
+          {/* Prominent ป.6 / ม.3 Level Switcher */}
+          <div className="grid grid-cols-2 gap-3" role="navigation" aria-label="เลือกระดับชั้น">
+            {LEVELS.map((l) => {
+              const active = l === level;
+              const meta = LEVEL_META[l];
+              const isOwnLevel = myGradeLevel === l;
+              return (
+                <Link
+                  key={l}
+                  to="/dashboard"
+                  search={{ level: l, subject, tab }}
+                  replace
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "flex items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 transition sm:px-5 sm:py-3.5",
+                    active ? "shadow-paper" : meta.idleCls,
+                  )}
+                  style={
+                    active
+                      ? {
+                          backgroundColor: meta.activeBg,
+                          borderColor: meta.activeBg,
+                          color: "#ffffff",
+                        }
+                      : undefined
+                  }
+                >
+                  <div className="min-w-0">
+                    <p className="font-display text-xl leading-tight sm:text-2xl">{meta.short}</p>
+                    <p className={cn("truncate text-xs", active ? "text-white/90" : "opacity-80")}>
+                      {meta.full}
+                    </p>
+                  </div>
+                  {isOwnLevel && (
+                    <span
+                      className={cn(
+                        "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold",
+                        active ? "bg-white/20 text-white" : "bg-background/70",
+                      )}
+                    >
+                      ชั้นของฉัน
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
 
           {/* Hero Next Best Action Card */}
           <section
