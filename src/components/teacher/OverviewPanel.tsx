@@ -147,14 +147,14 @@ export function OverviewPanel({
             sub={
               overview.inactiveCount > 0
                 ? `ปิดบัญชี ${overview.inactiveCount} คน`
-                : `ใช้งาน 7 วัน ${overview.active7d}/${overview.activeStudentCount} คน`
+                : `ใช้งาน 7 วัน ${overview.active7d} จาก ${overview.activeStudentCount} คน`
             }
           />
           <KpiCard
             icon={<CheckCircle2 className="h-4 w-4 text-primary" />}
             label="สอบ PRE ครบ 4 วิชา"
-            value={`${report.completedAll4Pre1Count}/${overview.activeStudentCount}`}
-            sub={`เริ่มสอบ ≥1 วิชา ${report.startedPre1Count}/${overview.activeStudentCount} คน`}
+            value={`${report.completedAll4Pre1Count} คน`}
+            sub={`จากทั้งหมด ${overview.activeStudentCount} คน · เริ่มสอบ ≥1 วิชา ${report.startedPre1Count} คน`}
           />
           <KpiCard
             icon={<FileText className="h-4 w-4 text-muted-foreground" />}
@@ -228,7 +228,8 @@ export function OverviewPanel({
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-foreground">ติดตามสอบ PRE ครั้งที่ 1</p>
                   <p className="mt-0.5 font-display text-lg leading-tight">
-                    ยังไม่ครบ 4 วิชา {actions.incompletePre1Students}/{overview.activeStudentCount} คน
+                    ยังไม่ครบ 4 วิชา {actions.incompletePre1Students} จาก {overview.activeStudentCount}{" "}
+                    คน
                   </p>
                   <p className="mt-0.5 text-[11px] text-muted-foreground">ดูรายชื่อนักเรียน</p>
                 </div>
@@ -381,10 +382,10 @@ export function OverviewPanel({
                         </div>
 
                         <p className="mt-2 text-xs text-muted-foreground">
-                          สอบ PRE 1:{" "}
+                          สอบแล้ว{" "}
                           <b>
                             {c.n}
-                            {totalForLevel > 0 ? `/${totalForLevel}` : ""} คน
+                            {totalForLevel > 0 ? ` จาก ${totalForLevel}` : ""} คน
                           </b>
                           {c.now !== null ? (
                             <>
@@ -466,14 +467,14 @@ export function OverviewPanel({
                       </td>
                       <td className="py-2.5">
                         <span className="font-medium">
-                          {r.startedPre1Count}/{r.studentCount} คน
+                          {r.startedPre1Count} จาก {r.studentCount} คน
                         </span>{" "}
                         <span className="text-xs text-muted-foreground">({startedPct}%)</span>
                       </td>
                       <td className="py-2.5">
                         <div className="flex items-center gap-2">
                           <span className="font-semibold">
-                            {r.completedAll4Pre1Count}/{r.studentCount} คน
+                            {r.completedAll4Pre1Count} จาก {r.studentCount} คน
                           </span>
                           <span className="text-xs text-muted-foreground">({all4Pct}%)</span>
                           <div className="hidden h-1.5 w-20 overflow-hidden rounded-full bg-secondary sm:block">

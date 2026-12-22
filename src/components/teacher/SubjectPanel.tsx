@@ -152,8 +152,10 @@ export function SubjectPanel({
             </h1>
             <p className="mt-0.5 text-xs text-muted-foreground">
               ขอบเขต:{" "}
-              {effectiveRoom === "all" ? `ทุกห้องระดับ ${LEVEL_NAMES[level]}` : `ห้อง ${effectiveRoom}`}{" "}
-              (สอบแล้ว {deep.testedStudentCount}/{deep.scopedStudentCount} คน)
+              {effectiveRoom === "all"
+                ? `ทุกห้องกลุ่ม ${LEVEL_NAMES[level]} (${level === "p6" ? "ป.4–ป.6" : "ม.1–ม.3"})`
+                : `ห้อง ${effectiveRoom}`}{" "}
+              · เข้าสอบแล้ว {deep.testedStudentCount} จากทั้งหมด {deep.scopedStudentCount} คน
             </p>
           </div>
           {onOpenReports && (
@@ -229,10 +231,10 @@ export function SubjectPanel({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <MetricBox
           label="เข้าสอบแล้ว"
-          value={`${deep.testedStudentCount}/${deep.scopedStudentCount} คน`}
+          value={`${deep.testedStudentCount} คน`}
           sub={
             deep.scopedStudentCount > 0
-              ? `คิดเป็น ${pctOfTotal(deep.testedStudentCount)}% ของกลุ่ม`
+              ? `จากทั้งหมด ${deep.scopedStudentCount} คน (${pctOfTotal(deep.testedStudentCount)}%)`
               : "ยังไม่มีนักเรียนในกลุ่มนี้"
           }
         />
@@ -412,7 +414,8 @@ export function SubjectPanel({
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <h2 className="font-display text-lg">
-                คะแนนนักเรียนในวิชานี้ ({deep.testedStudentCount}/{deep.studentRows.length} คนเข้าสอบแล้ว)
+                คะแนนนักเรียนในวิชานี้ (เข้าสอบแล้ว {deep.testedStudentCount} จาก {deep.studentRows.length}{" "}
+                คน)
               </h2>
               <p className="text-xs text-muted-foreground">
                 เรียงจากคะแนนล่าสุดน้อยไปมาก เพื่อช่วยครูระบุนักเรียนที่ต้องดูแลเป็นพิเศษ

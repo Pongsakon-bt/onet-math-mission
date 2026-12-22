@@ -299,15 +299,27 @@ function StudentPage() {
     const exams = list.filter((a) => isExamAttemptKind(a.kind));
     const lastExam = exams[exams.length - 1] ?? null;
     const first = tests[0] ? strandScores(tests[0].items) : new Map();
-    const latest = new Map<string, number>();
+    const latest = new Map<string, { ok: number; n: number; pct: number }>();
     for (const a of tests) {
-      for (const [n, v] of strandScores(a.items)) latest.set(n, v.pct);
+      for (const [n, v] of strandScores(a.items)) latest.set(n, v);
     }
-    const strands = strandsFor(subject).map((n) => ({
-      n,
-      first: first.get(n)?.pct as number | undefined,
-      latest: latest.get(n),
-    }));
+    const strands = strandsFor(subject)
+      .map((n) => {
+        const lat = latest.get(n);
+        return {
+          n,
+          first: first.get(n)?.pct as number | undefined,
+          latest: lat?.pct,
+          ok: lat?.ok,
+          total: lat?.n,
+        };
+      })
+      .sort((a, b) => {
+        if (a.latest === undefined && b.latest === undefined) return 0;
+        if (a.latest === undefined) return 1;
+        if (b.latest === undefined) return -1;
+        return a.latest - b.latest;
+      });
     // Topics answered wrong most often (across every attempt in this subject).
     const t = new Map<string, { ok: number; n: number }>();
     for (const a of list) {
@@ -667,15 +679,22 @@ function StudentPage() {
                       </div>
 
                       {loaded && profile && (
-                        <div className="no-print flex flex-wrap items-center gap-2">
-                          <span className="text-xs font-semibold text-muted-foreground">
-                            รีเซ็ต PRE:
-                          </span>
-                          <Button size="sm" variant="outline" onClick={() => setResetKind("pre1")}>
-                            <RotateCcw /> ครั้งที่ 1
+                        <div className="no-print flex flex-wrap items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-destructive/50 bg-destructive/10 font-semibold text-destructive hover:bg-destructive hover:text-destructive-foreground"
+                            onClick={() => setResetKind("pre1")}
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" /> รีเซ็ต PRE ครั้งที่ 1
                           </Button>
-                          <Button size="sm" variant="outline" onClick={() => setResetKind("pre2")}>
-                            <RotateCcw /> ครั้งที่ 2
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-destructive/50 bg-destructive/10 font-semibold text-destructive hover:bg-destructive hover:text-destructive-foreground"
+                            onClick={() => setResetKind("pre2")}
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" /> รีเซ็ต PRE ครั้งที่ 2
                           </Button>
                         </div>
                       )}
@@ -729,37 +748,92 @@ function StudentPage() {
                         {subjectDetail.tests.length > 0 ? (
                           <div>
                             <p className="text-sm font-semibold">
-                              คะแนนแยกตามสาระการเรียนรู้ (ครั้งแรก → ล่าสุด)
+                              {subjectDetail.tests.length >= 2
+                                ? "คะแนนแยกตามสาระการเรียนรู้ (ครั้งแรก → ล่าสุด · เรียงจากจุดที่ควรเสริม)"
+                                : "คะแนนแยกตามสาระการเรียนรู้ (เรียงจากจุดที่ควรเสริม)"}
                             </p>
                             <p className="text-xs text-muted-foreground">
                               คำนวณจาก PRE O-NET และข้อสอบเต็มชุด ไม่รวมการฝึก
                             </p>
-                            <div className="mt-3 space-y-3">
-                              {subjectDetail.strands.map((s) => (
-                                <div key={s.n}>
-                                  <div className="flex justify-between gap-2 text-sm">
-                                    <span className="font-semibold">{s.n}</span>
-                                    <span>
+                            <div className="mt-3 space-y-2.5">
+                              {subjectDetail.strands.map((s) => {
+                                const hasMulti =
+                                  subjectDetail.tests.length >= 2 &&
+                                  s.first !== undefined &&
+                                  s.latest !== undefined;
+                                const diff = hasMulti ? s.latest! - s.first! : 0;
+                                const badgeTone =
+                                  s.latest === undefined
+                                    ? ""
+                                    : s.latest < 50
+                                      ? "bg-destructive/15 text-destructive"
+                                      : s.latest < 75
+                                        ? "bg-highlight-strong/20 text-foreground"
+                                        : "bg-primary/15 text-primary";
+                                return (
+                                  <div
+                                    key={s.n}
+                                    className="rounded-xl border border-border/70 bg-secondary/25 px-3.5 py-2.5"
+                                  >
+                                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                                      <span className="font-semibold">{s.n}</span>
                                       {s.latest === undefined ? (
-                                        "ยังไม่มีข้อมูล"
+                                        <span className="text-xs text-muted-foreground">
+                                          ยังไม่มีข้อมูล
+                                        </span>
                                       ) : (
-                                        <>
-                                          {s.first ?? "–"}% → <b>{s.latest}%</b> (
-                                          {levelOf(s.latest)})
-                                        </>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          {s.ok !== undefined && s.total !== undefined && (
+                                            <span className="text-xs text-muted-foreground">
+                                              (ถูก {s.ok}/{s.total} ข้อ)
+                                            </span>
+                                          )}
+                                          {hasMulti ? (
+                                            <span className="text-sm">
+                                              <span className="text-muted-foreground">
+                                                ครั้งแรก {s.first}% →{" "}
+                                              </span>
+                                              <b className={scoreToneText(s.latest)}>
+                                                ล่าสุด {s.latest}%
+                                              </b>
+                                              {diff !== 0 && (
+                                                <span
+                                                  className={cn(
+                                                    "ml-1 text-xs font-semibold",
+                                                    diff > 0 ? "text-success" : "text-destructive",
+                                                  )}
+                                                >
+                                                  ({diff > 0 ? `+${diff}%` : `${diff}%`})
+                                                </span>
+                                              )}
+                                            </span>
+                                          ) : (
+                                            <b className={cn("text-sm", scoreToneText(s.latest))}>
+                                              {s.latest}%
+                                            </b>
+                                          )}
+                                          <span
+                                            className={cn(
+                                              "rounded-full px-2 py-0.5 text-xs font-semibold",
+                                              badgeTone,
+                                            )}
+                                          >
+                                            {levelOf(s.latest)}
+                                          </span>
+                                        </div>
                                       )}
-                                    </span>
+                                    </div>
+                                    <div className="mt-2 h-2.5 rounded-full bg-secondary">
+                                      <div
+                                        className={cn("h-2.5 rounded-full", tone(s.latest ?? 0))}
+                                        style={{
+                                          width: `${s.latest === undefined ? 0 : Math.max(s.latest, 2)}%`,
+                                        }}
+                                      />
+                                    </div>
                                   </div>
-                                  <div className="mt-1 h-2 rounded-full bg-secondary">
-                                    <div
-                                      className={cn("h-2 rounded-full", tone(s.latest ?? 0))}
-                                      style={{
-                                        width: `${s.latest === undefined ? 0 : Math.max(s.latest, 2)}%`,
-                                      }}
-                                    />
-                                  </div>
-                                </div>
-                              ))}
+                                );
+                              })}
                             </div>
                           </div>
                         ) : (
