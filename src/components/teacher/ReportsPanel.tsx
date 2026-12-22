@@ -8,6 +8,7 @@ import {
   Printer,
   Search,
   User,
+  Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,7 +31,12 @@ import {
 import { cn } from "@/lib/utils";
 import { SchoolReportPrint } from "./reports/SchoolReportPrint";
 import { SubjectReportPrint } from "./reports/SubjectReportPrint";
-import { StudentReportPrint, type StudentReportEssay } from "./reports/StudentReportPrint";
+import {
+  StudentReportBatchPrint,
+  StudentReportPrint,
+  type StudentReportBatchItem,
+  type StudentReportEssay,
+} from "./reports/StudentReportPrint";
 
 export type { ReportSchoolInfo };
 
@@ -107,12 +113,17 @@ export function ReportsPanel({
   initialRoom = "all",
 }: ReportsPanelProps) {
   const [kind, setKind] = useState<ReportKind>("school");
+  const [studentScope, setStudentScope] = useState<"single" | "room">("single");
   const [level, setLevel] = useState<Level>(initialLevel);
   const [subject, setSubject] = useState<Subject>(initialSubject);
   const [room, setRoom] = useState<string>(initialRoom);
+  const [batchRoom, setBatchRoom] = useState<string>("");
   const [studentQuery, setStudentQuery] = useState("");
   const [selectedStudentId, setSelectedStudentId] = useState<string>("");
   const [studentEssays, setStudentEssays] = useState<StudentReportEssay[]>([]);
+  const [batchEssaysByStudent, setBatchEssaysByStudent] = useState<
+    Map<string, StudentReportEssay[]>
+  >(new Map());
   const [loadingEssays, setLoadingEssays] = useState(false);
 
   const { activeStudents, activeRows } = useMemo(
@@ -130,6 +141,51 @@ export function ReportsPanel({
     }
     return [...set].sort((a, b) => a.localeCompare(b, "th", { numeric: true }));
   }, [activeStudents, level]);
+
+  // All active rooms across the school with student count and target level (for full-room batch printing)
+  const allActiveRooms = useMemo(() => {
+    const map = new Map<string, { room: string; level: Level; students: TeacherStudent[] }>();
+    for (const s of activeStudents) {
+      const label = classLabel(s.grade, s.room);
+      const entry = map.get(label) ?? {
+        room: label,
+        level: targetLevelForGrade(s.grade),
+        students: [],
+      };
+      entry.students.push(s);
+      map.set(label, entry);
+    }
+    return [...map.values()]
+      .sort((a, b) => a.room.localeCompare(b.room, "th", { numeric: true }))
+      .map((entry) => ({
+        ...entry,
+        students: [...entry.students].sort(
+          (a, b) => a.first.localeCompare(b.first, "th") || a.last.localeCompare(b.last, "th"),
+        ),
+      }));
+  }, [activeStudents]);
+
+  // Keep batchRoom valid whenever active rooms change
+  useEffect(() => {
+    if (allActiveRooms.length === 0) {
+      if (batchRoom !== "") setBatchRoom("");
+      return;
+    }
+    if (!allActiveRooms.some((r) => r.room === batchRoom)) {
+      const matchingLevelRoom = allActiveRooms.find((r) => r.level === level);
+      setBatchRoom((matchingLevelRoom ?? allActiveRooms[0]!).room);
+    }
+  }, [allActiveRooms, batchRoom, level]);
+
+  const selectedBatchRoomEntry = useMemo(
+    () => allActiveRooms.find((r) => r.room === batchRoom) ?? null,
+    [allActiveRooms, batchRoom],
+  );
+
+  const batchRoomStudents = useMemo(
+    () => selectedBatchRoomEntry?.students ?? [],
+    [selectedBatchRoomEntry],
+  );
 
   // Reset room to "all" if switching level makes the previously selected room invalid
   useEffect(() => {
@@ -178,31 +234,67 @@ export function ReportsPanel({
     [candidateStudents, selectedStudentId],
   );
 
-  // Fetch essays on demand for the selected student when in "student" report mode
+  // Fetch essays on demand for single student OR full room batch when in "student" report mode
   useEffect(() => {
-    if (kind !== "student" || !selectedStudentId) {
-      setStudentEssays([]);
+    if (kind !== "student") {
       setLoadingEssays(false);
       return;
     }
     let alive = true;
+
+    if (studentScope === "single") {
+      if (!selectedStudentId) {
+        setStudentEssays([]);
+        setLoadingEssays(false);
+        return;
+      }
+      setLoadingEssays(true);
+      void supabase
+        .from("essay_answers")
+        .select(
+          "attempt_id, qid, no, prompt, max_points, answer, score, comment, created_at, ai_score, ai_feedback",
+        )
+        .eq("user_id", selectedStudentId)
+        .order("created_at", { ascending: false })
+        .then(({ data }) => {
+          if (!alive) return;
+          setStudentEssays((data ?? []) as StudentReportEssay[]);
+          setLoadingEssays(false);
+        });
+      return () => {
+        alive = false;
+      };
+    }
+
+    const ids = batchRoomStudents.map((s) => s.id);
+    if (ids.length === 0) {
+      setBatchEssaysByStudent(new Map());
+      setLoadingEssays(false);
+      return;
+    }
     setLoadingEssays(true);
     void supabase
       .from("essay_answers")
       .select(
-        "attempt_id, qid, no, prompt, max_points, answer, score, comment, created_at, ai_score, ai_feedback",
+        "user_id, attempt_id, qid, no, prompt, max_points, answer, score, comment, created_at, ai_score, ai_feedback",
       )
-      .eq("user_id", selectedStudentId)
+      .in("user_id", ids)
       .order("created_at", { ascending: false })
       .then(({ data }) => {
         if (!alive) return;
-        setStudentEssays((data ?? []) as StudentReportEssay[]);
+        const grouped = new Map<string, StudentReportEssay[]>();
+        for (const row of (data ?? []) as (StudentReportEssay & { user_id: string })[]) {
+          const list = grouped.get(row.user_id);
+          if (list) list.push(row);
+          else grouped.set(row.user_id, [row]);
+        }
+        setBatchEssaysByStudent(grouped);
         setLoadingEssays(false);
       });
     return () => {
       alive = false;
     };
-  }, [kind, selectedStudentId]);
+  }, [kind, studentScope, selectedStudentId, batchRoomStudents]);
 
   const schoolReportSummary = useMemo(
     () => computeSchoolExecutiveReport(students, rows, pending, teachers),
@@ -240,6 +332,39 @@ export function ReportsPanel({
     });
   }, [selectedStudentAttempts, studentEssays, level]);
 
+  const roomBatchItems = useMemo<StudentReportBatchItem[]>(() => {
+    if (batchRoomStudents.length === 0) return [];
+    const rowsByStudent = new Map<string, TeacherAttemptRow[]>();
+    for (const r of activeRows) {
+      const list = rowsByStudent.get(r.user_id);
+      if (list) list.push(r);
+      else rowsByStudent.set(r.user_id, [r]);
+    }
+    return batchRoomStudents.map((student) => ({
+      student,
+      attempts: rowsByStudent.get(student.id) ?? [],
+      essays: batchEssaysByStudent.get(student.id) ?? [],
+    }));
+  }, [batchRoomStudents, activeRows, batchEssaysByStudent]);
+
+  const batchSummaryStats = useMemo(() => {
+    let totalLevelAttempts = 0;
+    let totalLevelEssays = 0;
+    let gradedLevelEssays = 0;
+    for (const item of roomBatchItems) {
+      const attemptById = new Map(item.attempts.map((a) => [a.id, a]));
+      totalLevelAttempts += item.attempts.filter((a) => a.level === level).length;
+      for (const e of item.essays) {
+        const att = attemptById.get(e.attempt_id);
+        if (!att || att.level === level) {
+          totalLevelEssays += 1;
+          if (e.score !== null) gradedLevelEssays += 1;
+        }
+      }
+    }
+    return { totalLevelAttempts, totalLevelEssays, gradedLevelEssays };
+  }, [roomBatchItems, level]);
+
   const pdfTitle = useMemo(() => {
     if (kind === "school") {
       return `รายงานระดับโรงเรียน_${school.name}`;
@@ -248,13 +373,28 @@ export function ReportsPanel({
       const roomLabel = room === "all" ? `ทุกห้อง_${LEVEL_NAMES[level]}` : room;
       return `รายงานวิชา${SUBJECT_NAMES[subject]}_${LEVEL_NAMES[level]}_${roomLabel}_${school.name}`;
     }
+    if (studentScope === "room" && selectedBatchRoomEntry) {
+      return `รายงานรายบุคคลทั้งห้อง_${selectedBatchRoomEntry.room}_${LEVEL_NAMES[level]}_${school.name}`;
+    }
     if (selectedStudent) {
       return `รายงานรายบุคคล_${selectedStudent.first}_${selectedStudent.last}_${LEVEL_NAMES[level]}`;
     }
     return `รายงานรายบุคคล_${school.name}`;
-  }, [kind, school.name, subject, level, room, selectedStudent]);
+  }, [
+    kind,
+    school.name,
+    subject,
+    level,
+    room,
+    studentScope,
+    selectedBatchRoomEntry,
+    selectedStudent,
+  ]);
 
-  const canPrint = kind !== "student" || (selectedStudent !== null && !loadingEssays);
+  const canPrint =
+    kind !== "student" ||
+    (!loadingEssays &&
+      (studentScope === "single" ? selectedStudent !== null : roomBatchItems.length > 0));
   const activeCard = REPORT_CARDS.find((c) => c.kind === kind)!;
 
   const handlePrint = () => {
@@ -332,91 +472,173 @@ export function ReportsPanel({
         {/* Filter Controls */}
         {kind !== "school" && (
           <div className="mt-4 rounded-xl border border-border bg-muted/30 p-4">
-            <p className="mb-2.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-              กำหนดขอบเขตรายงาน
-            </p>
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="flex flex-col gap-1 text-xs font-medium">
-                <span>ระดับชั้น</span>
-                <select
-                  value={level}
-                  onChange={(e) => setLevel(e.target.value as Level)}
-                  className={selectClass}
-                >
-                  {TEACHER_LEVELS.map((l) => (
-                    <option key={l} value={l}>
-                      ระดับชั้น {LEVEL_NAMES[l]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              {kind === "subject" && (
-                <label className="flex flex-col gap-1 text-xs font-medium">
-                  <span>รายวิชา</span>
-                  <select
-                    value={subject}
-                    onChange={(e) => setSubject(e.target.value as Subject)}
-                    className={selectClass}
-                  >
-                    {TEACHER_SUBJECTS.map((s) => (
-                      <option key={s} value={s}>
-                        {SUBJECT_NAMES[s]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-
-              <label className="flex flex-col gap-1 text-xs font-medium">
-                <span>ห้องเรียน</span>
-                <select
-                  value={room}
-                  onChange={(e) => setRoom(e.target.value)}
-                  className={selectClass}
-                >
-                  <option value="all">ทุกห้องในระดับ {LEVEL_NAMES[level]}</option>
-                  {levelRooms.map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                กำหนดขอบเขตรายงาน
+              </p>
               {kind === "student" && (
+                <div className="inline-flex rounded-lg border border-border bg-background p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setStudentScope("single")}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors",
+                      studentScope === "single"
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    <User className="h-3.5 w-3.5" /> รายบุคคล (1 คน)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStudentScope("room");
+                      if (selectedBatchRoomEntry) {
+                        setLevel(selectedBatchRoomEntry.level);
+                      }
+                    }}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors",
+                      studentScope === "room"
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    <Users className="h-3.5 w-3.5" /> ทั้งห้อง (ทุกคนในห้องที่เลือก)
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-end gap-3">
+              {kind === "student" && studentScope === "room" ? (
                 <>
-                  <label className="flex min-w-[180px] flex-1 flex-col gap-1 text-xs font-medium">
-                    <span>ค้นหาชื่อนักเรียน</span>
-                    <div className="relative">
-                      <Search className="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        value={studentQuery}
-                        onChange={(e) => setStudentQuery(e.target.value)}
-                        placeholder="พิมพ์ชื่อหรือนามสกุล..."
-                        className="h-9 pl-8 text-sm"
-                      />
-                    </div>
-                  </label>
                   <label className="flex min-w-[220px] flex-1 flex-col gap-1 text-xs font-medium">
-                    <span>เลือกนักเรียน ({candidateStudents.length} คน)</span>
+                    <span>เลือกห้องเรียนที่ต้องการพิมพ์ทั้งห้อง</span>
                     <select
-                      value={selectedStudentId}
-                      onChange={(e) => setSelectedStudentId(e.target.value)}
-                      disabled={candidateStudents.length === 0}
+                      value={batchRoom}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setBatchRoom(next);
+                        const found = allActiveRooms.find((r) => r.room === next);
+                        if (found) setLevel(found.level);
+                      }}
+                      disabled={allActiveRooms.length === 0}
                       className={selectClass}
                     >
-                      {candidateStudents.length === 0 ? (
-                        <option value="">ไม่พบนักเรียนในกลุ่มนี้</option>
+                      {allActiveRooms.length === 0 ? (
+                        <option value="">ยังไม่มีห้องเรียนที่มีนักเรียนใช้งาน</option>
                       ) : (
-                        candidateStudents.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.first} {s.last} ({classLabel(s.grade, s.room)})
+                        allActiveRooms.map((r) => (
+                          <option key={r.room} value={r.room}>
+                            {r.room} · {r.students.length} คน (เป้าหมาย {LEVEL_NAMES[r.level]})
                           </option>
                         ))
                       )}
                     </select>
                   </label>
+
+                  <label className="flex flex-col gap-1 text-xs font-medium">
+                    <span>ระดับข้อสอบที่รายงาน</span>
+                    <select
+                      value={level}
+                      onChange={(e) => setLevel(e.target.value as Level)}
+                      className={selectClass}
+                    >
+                      {TEACHER_LEVELS.map((l) => (
+                        <option key={l} value={l}>
+                          ระดับชั้น {LEVEL_NAMES[l]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </>
+              ) : (
+                <>
+                  <label className="flex flex-col gap-1 text-xs font-medium">
+                    <span>ระดับชั้น</span>
+                    <select
+                      value={level}
+                      onChange={(e) => setLevel(e.target.value as Level)}
+                      className={selectClass}
+                    >
+                      {TEACHER_LEVELS.map((l) => (
+                        <option key={l} value={l}>
+                          ระดับชั้น {LEVEL_NAMES[l]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  {kind === "subject" && (
+                    <label className="flex flex-col gap-1 text-xs font-medium">
+                      <span>รายวิชา</span>
+                      <select
+                        value={subject}
+                        onChange={(e) => setSubject(e.target.value as Subject)}
+                        className={selectClass}
+                      >
+                        {TEACHER_SUBJECTS.map((s) => (
+                          <option key={s} value={s}>
+                            {SUBJECT_NAMES[s]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+
+                  <label className="flex flex-col gap-1 text-xs font-medium">
+                    <span>ห้องเรียน</span>
+                    <select
+                      value={room}
+                      onChange={(e) => setRoom(e.target.value)}
+                      className={selectClass}
+                    >
+                      <option value="all">ทุกห้องในระดับ {LEVEL_NAMES[level]}</option>
+                      {levelRooms.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  {kind === "student" && (
+                    <>
+                      <label className="flex min-w-[180px] flex-1 flex-col gap-1 text-xs font-medium">
+                        <span>ค้นหาชื่อนักเรียน</span>
+                        <div className="relative">
+                          <Search className="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-muted-foreground" />
+                          <Input
+                            value={studentQuery}
+                            onChange={(e) => setStudentQuery(e.target.value)}
+                            placeholder="พิมพ์ชื่อหรือนามสกุล..."
+                            className="h-9 pl-8 text-sm"
+                          />
+                        </div>
+                      </label>
+                      <label className="flex min-w-[220px] flex-1 flex-col gap-1 text-xs font-medium">
+                        <span>เลือกนักเรียน ({candidateStudents.length} คน)</span>
+                        <select
+                          value={selectedStudentId}
+                          onChange={(e) => setSelectedStudentId(e.target.value)}
+                          disabled={candidateStudents.length === 0}
+                          className={selectClass}
+                        >
+                          {candidateStudents.length === 0 ? (
+                            <option value="">ไม่พบนักเรียนในกลุ่มนี้</option>
+                          ) : (
+                            candidateStudents.map((s) => (
+                              <option key={s.id} value={s.id}>
+                                {s.first} {s.last} ({classLabel(s.grade, s.room)})
+                              </option>
+                            ))
+                          )}
+                        </select>
+                      </label>
+                    </>
+                  )}
                 </>
               )}
             </div>
@@ -435,12 +657,18 @@ export function ReportsPanel({
                     room === "all" ? `ทุกห้อง (${LEVEL_NAMES[level]})` : `ห้อง ${room}`
                   }`}
                 {kind === "student" &&
+                  studentScope === "single" &&
                   (selectedStudent
                     ? `รายงานรายบุคคล (ครบ 4 วิชา) · ${selectedStudent.first} ${selectedStudent.last} (${classLabel(
                         selectedStudent.grade,
                         selectedStudent.room,
                       )})`
                     : "รายงานรายบุคคล (ครบ 4 วิชา) · กรุณาเลือกนักเรียน")}
+                {kind === "student" &&
+                  studentScope === "room" &&
+                  (selectedBatchRoomEntry
+                    ? `รายงานรายบุคคลทั้งห้อง (ครบ 4 วิชา) · ห้อง ${selectedBatchRoomEntry.room} (${selectedBatchRoomEntry.students.length} คน)`
+                    : "รายงานรายบุคคลทั้งห้อง (ครบ 4 วิชา) · ยังไม่มีห้องเรียน")}
               </h3>
               <p className="mt-0.5 text-xs text-muted-foreground">ชื่อไฟล์แนะนำ: {pdfTitle}.pdf</p>
             </div>
@@ -507,7 +735,7 @@ export function ReportsPanel({
             </div>
           )}
 
-          {kind === "student" && (
+          {kind === "student" && studentScope === "single" && (
             <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               <PreviewMetric
                 label="นักเรียนที่เลือก"
@@ -529,6 +757,53 @@ export function ReportsPanel({
                     : `${selectedStudentLevelEssays.length} ข้อ (ตรวจแล้ว ${selectedStudentLevelEssays.filter((e) => e.score !== null).length})`
                 }
               />
+            </div>
+          )}
+
+          {kind === "student" && studentScope === "room" && (
+            <div className="mt-3 space-y-2.5">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                <PreviewMetric
+                  label="ห้องเรียน / ระดับ"
+                  value={
+                    selectedBatchRoomEntry
+                      ? `${selectedBatchRoomEntry.room} (${LEVEL_NAMES[level]})`
+                      : "—"
+                  }
+                />
+                <PreviewMetric
+                  label="จำนวนนักเรียนที่จะพิมพ์"
+                  value={`${roomBatchItems.length} คน (แยกคนละหน้า A4)`}
+                />
+                <PreviewMetric
+                  label={`ประวัติสอบระดับ ${LEVEL_NAMES[level]}`}
+                  value={`${batchSummaryStats.totalLevelAttempts} ครั้ง`}
+                />
+                <PreviewMetric
+                  label="ข้อเขียนในรายงานทั้งห้อง"
+                  value={
+                    loadingEssays
+                      ? "กำลังโหลด..."
+                      : `${batchSummaryStats.totalLevelEssays} ข้อ (ตรวจแล้ว ${batchSummaryStats.gradedLevelEssays})`
+                  }
+                />
+              </div>
+              {roomBatchItems.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                  <span className="font-medium text-foreground">รายชื่อที่จะพิมพ์:</span>
+                  {roomBatchItems.slice(0, 8).map((item, idx) => (
+                    <span
+                      key={item.student.id}
+                      className="rounded-md border border-border bg-muted/40 px-2 py-0.5 text-[11px]"
+                    >
+                      {idx + 1}. {item.student.first} {item.student.last}
+                    </span>
+                  ))}
+                  {roomBatchItems.length > 8 && (
+                    <span className="text-[11px]">และอีก {roomBatchItems.length - 8} คน</span>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -572,13 +847,21 @@ export function ReportsPanel({
           rows={rows}
         />
       )}
-      {kind === "student" && selectedStudent && (
+      {kind === "student" && studentScope === "single" && selectedStudent && (
         <StudentReportPrint
           student={selectedStudent}
           school={school}
           level={level}
           attempts={selectedStudentAttempts}
           essays={studentEssays}
+          teacherName={teacherName}
+        />
+      )}
+      {kind === "student" && studentScope === "room" && roomBatchItems.length > 0 && (
+        <StudentReportBatchPrint
+          items={roomBatchItems}
+          school={school}
+          level={level}
           teacherName={teacherName}
         />
       )}
