@@ -46,7 +46,7 @@ export function SchoolPeople({ teachers, students, rows }: { teachers: TPerson[]
           <p className="mb-1 font-semibold">นักเรียนแต่ละห้อง</p>
           {!groups.length ? <p className="text-sm text-muted-foreground">ยังไม่มีนักเรียน</p> : (
             <table className="w-full text-sm">
-              <thead><tr className="text-left text-muted-foreground"><th>ห้อง</th><th>นักเรียน</th><th>ทำ PRE O-NET ครั้งที่ 1 แล้ว</th></tr></thead>
+              <thead><tr className="text-left text-muted-foreground"><th>ห้อง</th><th>นักเรียน</th><th>ทำ PRE ครั้งที่ 1 (อย่างน้อย 1 วิชา)</th></tr></thead>
               <tbody className="divide-y divide-border">
                 {groups.map((g) => <tr key={g.k}><td className="py-1 font-semibold">{g.k}</td><td>{g.n} คน</td><td>{g.done} คน ({Math.round((g.done / g.n) * 100)}%)</td></tr>)}
               </tbody>

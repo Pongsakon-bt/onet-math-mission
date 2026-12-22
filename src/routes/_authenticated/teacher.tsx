@@ -14,7 +14,16 @@ import { MIN_PASSWORD } from "@/lib/account-id";
 import { SUBJECT_NAMES, type Level } from "@/data/catalog";
 import type { Subject } from "@/data/exam-types";
 import { strandsFor } from "@/data/strands";
-import { levelOf, type Attempt } from "@/lib/progress";
+import { levelOf } from "@/lib/progress";
+import {
+  attemptItemsPct as pct,
+  computeSchoolOverviewStats,
+  filterActiveSchoolData,
+  matchesRoomFilter,
+  studentSubjectExamSummary,
+  type TeacherAttemptRow as Row,
+  type TeacherStudent as Student,
+} from "@/lib/teacher-stats";
 import { cn } from "@/lib/utils";
 import { TutoringPlanner } from "@/components/teacher/TutoringPlanner";
 import { LearningLinks } from "@/components/LearningLinks";
@@ -33,14 +42,10 @@ export const Route = createFileRoute("/_authenticated/teacher")({
   component: TeacherPage,
 });
 
-type Item = Attempt["items"][number];
-type Row = { id: string; ms: number | null; user_id: string; kind: string; level: string; subject: string; label: string; at: string; items: Item[] };
-type Student = { id: string; first: string; last: string; created: string; grade: string | null; room: string | null; active: boolean };
 const LEVELS: Level[] = ["p6", "m3"];
 const LEVEL_NAMES: Record<Level, string> = { p6: "ป.6", m3: "ม.3" };
 const SUBJECTS = Object.keys(SUBJECT_NAMES) as Subject[];
-const pct = (items: Item[]) => (items.length ? Math.round((items.filter((i) => i.correct).length / items.length) * 100) : 0);
-const tone = (p: number) => (p < 50 ? "bg-destructive" : p < 75 ? "bg-accent" : "bg-primary");
+const tone = (p: number) => (p < 50 ? "bg-destructive" : p < 75 ? "bg-highlight-strong" : "bg-primary");
 
 function TeacherPage() {
   const acc = useAccount();
@@ -82,22 +87,38 @@ function TeacherPage() {
     })();
   }, [acc, tick]);
 
+  const { activeStudents, activeRows } = useMemo(() => filterActiveSchoolData(students, rows), [students, rows]);
+
   const view = useMemo(() => {
-    const sel = rows.filter((r) => r.level === level && r.subject === subject);
+    const scopedActive = activeStudents.filter((s) => matchesRoomFilter(s, room));
+    const scopedActiveIds = new Set(scopedActive.map((s) => s.id));
+    const scopedRows = activeRows.filter((r) => scopedActiveIds.has(r.user_id));
+    const sel = scopedRows.filter((r) => r.level === level && r.subject === subject);
     const strands = strandsFor(subject).map((s) => {
       const items = sel.flatMap((r) => r.items.filter((i) => i.strand === s));
       return { name: s, n: items.length, pct: pct(items) };
     });
-    const per = students.filter((s) => room === "all" || classLabel(s.grade, s.room) === room || classLabel(s.grade, null) === room).map((s) => {
-      const mine = rows.filter((r) => r.user_id === s.id);
-      const mineSel = sel.filter((r) => r.user_id === s.id);
-      const last = mineSel[mineSel.length - 1];
-      const first = mineSel[0];
-      return { ...s, count: mine.length, lastAt: mine[mine.length - 1]?.at, firstPct: first ? pct(first.items) : null, lastPct: last ? pct(last.items) : null, tests: mineSel.length };
-    }).sort((a, b) => (a.lastPct ?? 101) - (b.lastPct ?? 101));
-    return { strands, per, active: new Set(sel.map((r) => r.user_id)).size };
-  }, [rows, students, level, subject, room]);
-  const rooms = useMemo(() => [...new Set([...students.map((s) => classLabel(s.grade, s.room)), ...(room === "all" ? [] : [room])])].sort((a, b) => a.localeCompare(b, "th")), [students, room]);
+    const per = students
+      .filter((s) => matchesRoomFilter(s, room))
+      .map((s) => {
+        const mine = rows.filter((r) => r.user_id === s.id);
+        const mineSel = mine.filter((r) => r.level === level && r.subject === subject);
+        const summary = studentSubjectExamSummary(mineSel);
+        return { ...s, count: mine.length, lastAt: mine[mine.length - 1]?.at, ...summary };
+      })
+      .sort((a, b) => Number(b.active) - Number(a.active) || (a.lastPct ?? 101) - (b.lastPct ?? 101));
+    return {
+      strands,
+      per,
+      scopedRows,
+      scopedStudentCount: scopedActive.length,
+      active: new Set(sel.map((r) => r.user_id)).size,
+    };
+  }, [rows, students, activeStudents, activeRows, level, subject, room]);
+  const rooms = useMemo(
+    () => [...new Set([...activeStudents.map((s) => classLabel(s.grade, s.room)), ...(room === "all" ? [] : [room])])].sort((a, b) => a.localeCompare(b, "th")),
+    [activeStudents, room],
+  );
 
   const reset = async (s: Student) => {
     const pw = window.prompt(`ตั้งรหัสผ่านใหม่ให้ ${s.first} ${s.last} (อย่างน้อย ${MIN_PASSWORD} ตัว)`);
@@ -150,7 +171,7 @@ function TeacherPage() {
 
           <div className="rep-school">
 
-          <SchoolOverview acc={acc} school={school} students={students} rows={rows} pending={[...pending.values()].reduce((a, b) => a + b, 0)}
+          <SchoolOverview acc={acc} school={school} students={students} rows={rows} pending={pending}
             onPick={(l, sub) => { setLevel(l); setSubject(sub); }} />
           </div>
 
@@ -163,8 +184,8 @@ function TeacherPage() {
             <Button size="sm" variant="outline" className="no-print" onClick={() => printReport("subject", `รายงาน${SUBJECT_NAMES[subject]} ${LEVEL_NAMES[level]} ${acc.schoolName}`)}><FileDown /> PDF รายวิชานี้</Button>
           </div>
           <div className="grid grid-cols-3 gap-3">
-            <Stat label="นักเรียนที่สมัคร" value={students.length} />
-            <Stat label="ทำข้อสอบทั้งหมด" value={rows.length} />
+            <Stat label={room === "all" ? "นักเรียนที่ใช้งาน" : `นักเรียนห้อง ${room}`} value={view.scopedStudentCount} />
+            <Stat label="ทำข้อสอบทั้งหมด" value={view.scopedRows.length} />
             <Stat label={`ทำ${SUBJECT_NAMES[subject]} ${LEVEL_NAMES[level]}`} value={`${view.active} คน`} />
           </div>
 
@@ -179,7 +200,7 @@ function TeacherPage() {
             {rooms.map((r) => <Pill key={r} on={r === room} onClick={() => setRoom(r)}>{r}</Pill>)}
           </div>
 
-          <AnnualResults attempts={rows.filter((r) => room === "all" || view.per.some((s) => s.id === r.user_id)).map(fromRow)} level={level} subject={subject} teacher />
+          <AnnualResults attempts={view.scopedRows.map(fromRow)} level={level} subject={subject} teacher />
           <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
             <h2 className="font-display text-xl">ภาพรวมโรงเรียนรายสาระ</h2>
             <p className="text-sm text-muted-foreground">ร้อยละตอบถูกจากทุกครั้งที่นักเรียนทำ (วัดพื้นฐาน ฝึก สอบซ้ำ ข้อสอบเต็มชุด)</p>
@@ -203,7 +224,7 @@ function TeacherPage() {
                   <thead><tr className="text-left text-muted-foreground"><th className="py-1">ชื่อ</th><th>ห้อง</th><th>ทำวิชานี้</th><th>ครั้งแรก</th><th>ล่าสุด</th><th>ใช้งานล่าสุด</th><th></th></tr></thead>
                   <tbody className="divide-y divide-border">
                     {view.per.map((s) => (
-                      <tr key={s.id}>
+                      <tr key={s.id} className={cn(!s.active && "opacity-60")}>
                         <td className="py-2 font-semibold"><Link to="/teacher/$studentId" params={{ studentId: s.id }} search={{ level, subject }} className="text-primary underline-offset-2 hover:underline">{s.first} {s.last}</Link>{pending.get(s.id) ? <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs font-normal">ข้อเขียนรอตรวจ {pending.get(s.id)}</span> : null}</td>
                         <td className="whitespace-nowrap">{classLabel(s.grade, s.room)}{!s.active && <span className="ml-1 rounded-full bg-muted px-2 text-xs">ปิดบัญชี</span>}</td>
                         <td>{s.tests} ครั้ง</td>
@@ -241,19 +262,12 @@ const SUBJ_UI: Record<Subject, { bg: string; text: string }> = {
 function SchoolOverview({ acc, school, students, rows, pending, onPick }: {
   acc: { school: string; schoolName: string };
   school: { amphoe: string | null; province: string | null; area: string | null; opened: string | null; teachers: number } | null;
-  students: Student[]; rows: Row[]; pending: number; onPick: (l: Level, s: Subject) => void;
+  students: Student[]; rows: Row[]; pending: Map<string, number>; onPick: (l: Level, s: Subject) => void;
 }) {
-  const weekAgo = Date.now() - 7 * 864e5;
-  const active = new Set(rows.filter((r) => new Date(r.at).getTime() >= weekAgo).map((r) => r.user_id)).size;
-  const pre1 = rows.filter((r) => r.kind === "pre1");
-  const avgPre1 = pre1.length ? Math.round(pre1.reduce((a, r) => a + pct(r.items), 0) / pre1.length) : null;
-  const cell = (l: Level, s: Subject) => {
-    const p1 = pre1.filter((r) => r.level === l && r.subject === s);
-    const latest = new Map<string, Row>();
-    for (const r of rows) if (r.level === l && r.subject === s && r.kind !== "practice" && r.kind !== "drill") latest.set(r.user_id, r);
-    const avg = (xs: Row[]) => (xs.length ? Math.round(xs.reduce((a, r) => a + pct(r.items), 0) / xs.length) : null);
-    return { n: p1.length, pre1: avg(p1), now: avg([...latest.values()]) };
-  };
+  const { activeStudentCount, inactiveCount, active7d, avgPre1, pendingCount, cell } = useMemo(
+    () => computeSchoolOverviewStats(students, rows, pending),
+    [students, rows, pending],
+  );
   return (
     <section className="space-y-3">
       <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-paper">
@@ -265,10 +279,10 @@ function SchoolOverview({ acc, school, students, rows, pending, onPick }: {
         </div>
         <div className="grid grid-cols-2 divide-border sm:grid-cols-5 sm:divide-x">
           <Kpi label="ครูในระบบ" value={school?.teachers ?? "–"} />
-          <Kpi label="นักเรียนที่สมัคร" value={students.length} />
-          <Kpi label="ใช้งาน 7 วันล่าสุด" value={`${active} คน`} />
+          <Kpi label={inactiveCount ? `นักเรียนที่ใช้งาน (ปิดบัญชี ${inactiveCount})` : "นักเรียนที่ใช้งาน"} value={activeStudentCount} />
+          <Kpi label="ใช้งาน 7 วันล่าสุด" value={`${active7d} คน`} />
           <Kpi label="คะแนนเฉลี่ย PRE O-NET ครั้งที่ 1" value={avgPre1 !== null ? `${avgPre1}%` : "–"} />
-          <Kpi label="ข้อเขียนรอตรวจ" value={pending} />
+          <Kpi label="ข้อเขียนรอตรวจ" value={pendingCount} />
         </div>
         {school?.opened && <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">เปิดระบบโรงเรียนเมื่อ {new Date(school.opened).toLocaleDateString("th-TH", { dateStyle: "long" })}</p>}
       </div>
