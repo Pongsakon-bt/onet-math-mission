@@ -7,6 +7,7 @@ import { SUBJECTS } from "@/components/subject-ui";
 import { OnetCountdown } from "@/components/OnetCountdown";
 import { IntroVideo } from "@/components/IntroVideo";
 import { HomeUpdates } from "@/components/HomeUpdates";
+import { HomeUsageStats } from "@/components/HomeUsageStats";
 import { useAccount } from "@/lib/session";
 
 export const Route = createFileRoute("/")({
@@ -64,6 +65,7 @@ function Index() {
               <span key={s.key} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold text-primary-foreground ${s.color}`}><s.icon className="h-4 w-4" />{s.name}</span>
             ))}
           </div>
+          <HomeUsageStats />
           {!signedIn && (
             <>
               <HomeUpdates />
