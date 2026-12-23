@@ -3,8 +3,10 @@ import {
   computeRoomProgress,
   computeSchoolExecutiveReport,
   computeSchoolOverviewStats,
+  computeSchoolSpiderData,
   computeStudentMatrix,
   computeSubjectDeepDive,
+  computeSubjectFourParts,
   computeTeacherActionItems,
   matchesRoomFilter,
   studentSubjectExamSummary,
@@ -1014,5 +1016,364 @@ describe("computeTeacherActionItems", () => {
       crossLevelStudents: 0,
       weakestStrand: null,
     });
+  });
+});
+
+describe("computeSchoolSpiderData", () => {
+  it("computes deduplicated PRE1 vs PRE2 averages per subject for active students in the given level", () => {
+    const cohort: TeacherStudent[] = [
+      {
+        id: "p1",
+        first: "เอ",
+        last: "หนึ่ง",
+        created: "2026-12-01T00:00:00Z",
+        grade: "p6",
+        room: "1",
+        active: true,
+      },
+      {
+        id: "p2",
+        first: "บี",
+        last: "สอง",
+        created: "2026-12-01T00:00:00Z",
+        grade: "p6",
+        room: "1",
+        active: true,
+      },
+      {
+        id: "p3-off",
+        first: "ซี",
+        last: "ปิด",
+        created: "2026-12-01T00:00:00Z",
+        grade: "p6",
+        room: "1",
+        active: false,
+      },
+    ];
+
+    const rows: TeacherAttemptRow[] = [
+      // p1 math: duplicate pre1 (20% then 40% -> 40%), pre2 (80%)
+      {
+        id: "r1",
+        ms: null,
+        user_id: "p1",
+        kind: "pre1",
+        level: "p6",
+        subject: "math",
+        label: "PRE 1",
+        at: "2026-12-19T00:00:00Z",
+        items: makeItems(2, 10),
+      },
+      {
+        id: "r2",
+        ms: null,
+        user_id: "p1",
+        kind: "pre1",
+        level: "p6",
+        subject: "math",
+        label: "PRE 1",
+        at: "2026-12-20T00:00:00Z",
+        items: makeItems(4, 10),
+      },
+      {
+        id: "r3",
+        ms: null,
+        user_id: "p1",
+        kind: "pre2",
+        level: "p6",
+        subject: "math",
+        label: "PRE 2",
+        at: "2026-12-21T00:00:00Z",
+        items: makeItems(8, 10),
+      },
+      // p2 math: pre1 (60%), no pre2
+      {
+        id: "r4",
+        ms: null,
+        user_id: "p2",
+        kind: "pre1",
+        level: "p6",
+        subject: "math",
+        label: "PRE 1",
+        at: "2026-12-20T00:00:00Z",
+        items: makeItems(6, 10),
+      },
+      // inactive p3-off math: pre1 100%, pre2 100% -> must be excluded
+      {
+        id: "r5",
+        ms: null,
+        user_id: "p3-off",
+        kind: "pre1",
+        level: "p6",
+        subject: "math",
+        label: "PRE 1",
+        at: "2026-12-21T00:00:00Z",
+        items: makeItems(10, 10),
+      },
+      {
+        id: "r6",
+        ms: null,
+        user_id: "p3-off",
+        kind: "pre2",
+        level: "p6",
+        subject: "math",
+        label: "PRE 2",
+        at: "2026-12-22T00:00:00Z",
+        items: makeItems(10, 10),
+      },
+      // m3 attempt must not leak into p6
+      {
+        id: "r7",
+        ms: null,
+        user_id: "p1",
+        kind: "pre1",
+        level: "m3",
+        subject: "thai",
+        label: "PRE 1",
+        at: "2026-12-22T00:00:00Z",
+        items: makeItems(9, 10),
+      },
+    ];
+
+    const spider = computeSchoolSpiderData(cohort, rows, "p6");
+    expect(spider).toEqual([
+      { subject: "math", subjectName: "คณิตศาสตร์", pre1: 50, pre2: 80, pre1Count: 2, pre2Count: 1 },
+      {
+        subject: "thai",
+        subjectName: "ภาษาไทย",
+        pre1: null,
+        pre2: null,
+        pre1Count: 0,
+        pre2Count: 0,
+      },
+      {
+        subject: "eng",
+        subjectName: "ภาษาอังกฤษ",
+        pre1: null,
+        pre2: null,
+        pre1Count: 0,
+        pre2Count: 0,
+      },
+      {
+        subject: "sci",
+        subjectName: "วิทยาศาสตร์",
+        pre1: null,
+        pre2: null,
+        pre1Count: 0,
+        pre2Count: 0,
+      },
+    ]);
+  });
+});
+
+describe("computeSubjectFourParts", () => {
+  it("separates PRE1, PRE2 (with avgDelta), timed annual exams, and 20-Q drills (top 8 topics)", () => {
+    const cohort: TeacherStudent[] = [
+      {
+        id: "u1",
+        first: "ก",
+        last: "หนึ่ง",
+        created: "2026-12-01T00:00:00Z",
+        grade: "p6",
+        room: "1",
+        active: true,
+      },
+      {
+        id: "u2",
+        first: "ข",
+        last: "สอง",
+        created: "2026-12-01T00:00:00Z",
+        grade: "p6",
+        room: "1",
+        active: true,
+      },
+      {
+        id: "u3",
+        first: "ค",
+        last: "สาม",
+        created: "2026-12-01T00:00:00Z",
+        grade: "p6",
+        room: "1",
+        active: true,
+      },
+      {
+        id: "u4-m3",
+        first: "ง",
+        last: "มัธยม",
+        created: "2026-12-01T00:00:00Z",
+        grade: "m3",
+        room: "1",
+        active: true,
+      },
+      {
+        id: "u5-off",
+        first: "จ",
+        last: "ปิด",
+        created: "2026-12-01T00:00:00Z",
+        grade: "p6",
+        room: "1",
+        active: false,
+      },
+    ];
+
+    const drillTopics = [
+      "เศษส่วน",
+      "เศษส่วน",
+      "ร้อยละ",
+      "สมการ",
+      "พื้นที่",
+      "ปริมาตร",
+      "สถิติ",
+      "ทศนิยม",
+      "มุม",
+      "วงกลม",
+    ];
+    const drillRows: TeacherAttemptRow[] = drillTopics.map((topic, idx) => ({
+      id: `dr-${idx}`,
+      ms: null,
+      user_id: idx % 2 === 0 ? "u1" : "u2",
+      kind: "drill",
+      level: "p6",
+      subject: "math",
+      label: `ข้อสอบย่อย: ${topic}`,
+      at: `2026-12-20T0${idx}:00:00Z`,
+      items: makeItems(idx === 0 ? 6 : 8, 10, "จำนวนและพีชคณิต", `${topic} (ชุด ${idx})`),
+    }));
+
+    const rows: TeacherAttemptRow[] = [
+      // u1: pre1 40%, pre2 80% (+40), annual 50% then 70%
+      {
+        id: "u1-p1",
+        ms: null,
+        user_id: "u1",
+        kind: "pre1",
+        level: "p6",
+        subject: "math",
+        label: "PRE 1",
+        at: "2026-12-19T00:00:00Z",
+        items: makeItems(4, 10),
+      },
+      {
+        id: "u1-p2",
+        ms: null,
+        user_id: "u1",
+        kind: "pre2",
+        level: "p6",
+        subject: "math",
+        label: "PRE 2",
+        at: "2026-12-21T00:00:00Z",
+        items: makeItems(8, 10),
+      },
+      {
+        id: "annual:p6-math-2567:r1",
+        ms: 60000,
+        user_id: "u1",
+        kind: "full",
+        level: "p6",
+        subject: "math",
+        label: "O-NET 67",
+        at: "2026-12-20T00:00:00Z",
+        items: makeItems(5, 10),
+      },
+      {
+        id: "annual:p6-math-2568:r2",
+        ms: 60000,
+        user_id: "u1",
+        kind: "full",
+        level: "p6",
+        subject: "math",
+        label: "O-NET 68",
+        at: "2026-12-22T00:00:00Z",
+        items: makeItems(7, 10),
+      },
+      // Non-annual full exam should NOT be counted in annual part
+      {
+        id: "full-non-annual",
+        ms: null,
+        user_id: "u1",
+        kind: "full",
+        level: "p6",
+        subject: "math",
+        label: "Full",
+        at: "2026-12-22T12:00:00Z",
+        items: makeItems(10, 10),
+      },
+      // u2: pre1 60%, pre2 60% (+0), annual 90%
+      {
+        id: "u2-p1",
+        ms: null,
+        user_id: "u2",
+        kind: "pre1",
+        level: "p6",
+        subject: "math",
+        label: "PRE 1",
+        at: "2026-12-19T00:00:00Z",
+        items: makeItems(6, 10),
+      },
+      {
+        id: "u2-p2",
+        ms: null,
+        user_id: "u2",
+        kind: "pre2",
+        level: "p6",
+        subject: "math",
+        label: "PRE 2",
+        at: "2026-12-21T00:00:00Z",
+        items: makeItems(6, 10),
+      },
+      {
+        id: "annual:p6-math-2568:r1",
+        ms: 60000,
+        user_id: "u2",
+        kind: "full",
+        level: "p6",
+        subject: "math",
+        label: "O-NET 68",
+        at: "2026-12-22T00:00:00Z",
+        items: makeItems(9, 10),
+      },
+      // u5-off (inactive) must be excluded
+      {
+        id: "u5-p1",
+        ms: null,
+        user_id: "u5-off",
+        kind: "pre1",
+        level: "p6",
+        subject: "math",
+        label: "PRE 1",
+        at: "2026-12-22T00:00:00Z",
+        items: makeItems(10, 10),
+      },
+      ...drillRows,
+    ];
+
+    const parts = computeSubjectFourParts(cohort, rows, "p6", "math", "all", {
+      matchTargetLevel: true,
+    });
+
+    expect(parts.pre1).toEqual({
+      testedCount: 2,
+      scopedCount: 3,
+      avgPct: 50,
+      distribution: { good: 0, fair: 1, weak: 1, notTested: 1 },
+    });
+    expect(parts.pre2).toEqual({
+      testedCount: 2,
+      scopedCount: 3,
+      avgPct: 70,
+      avgDelta: 20, // (+40 + 0) / 2 = 20
+      distribution: { good: 1, fair: 1, weak: 0, notTested: 1 },
+    });
+    expect(parts.annual).toEqual({
+      roundCount: 3,
+      studentCount: 2,
+      avgPct: 70, // (50 + 70 + 90) / 3
+      latestPct: 80, // (70 + 90) / 2
+    });
+    expect(parts.drill.sessionCount).toBe(10);
+    expect(parts.drill.studentCount).toBe(2);
+    expect(parts.drill.avgPct).toBe(78); // (60 + 9*80) / 10 = 78
+    expect(parts.drill.topTopics).toHaveLength(8);
+    expect(parts.drill.topTopics[0]).toEqual({ topic: "เศษส่วน", sessions: 2, avgPct: 70 });
   });
 });

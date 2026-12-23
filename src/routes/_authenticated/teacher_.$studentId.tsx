@@ -6,10 +6,13 @@ import {
   BookOpen,
   Calendar,
   ClipboardCheck,
+  Clock,
   FileDown,
+  History,
   PenLine,
   RotateCcw,
   Sparkles,
+  TrendingUp,
 } from "lucide-react";
 import { printReport } from "@/lib/print-report";
 import { toast } from "sonner";
@@ -22,6 +25,7 @@ import { useAccount, fromRow } from "@/lib/session";
 import { SUBJECT_NAMES, type Level } from "@/data/catalog";
 import type { Subject } from "@/data/exam-types";
 import { subjectUi } from "@/components/subject-ui";
+import { LevelSubjectFilter } from "@/components/teacher/LevelSubjectFilter";
 import { TeacherMobileNav, TeacherSidebar, type TeacherTab } from "@/components/teacher/TeacherNav";
 import { strandsFor } from "@/data/strands";
 import { analyzeSubject, baseTopic } from "@/data/analysis";
@@ -121,18 +125,16 @@ const SUBJECT_ACCENT: Record<Subject, string> = {
   eng: "bg-subj-eng",
   sci: "bg-subj-sci",
 };
-const levelChipStyle = (l: Level, active: boolean) =>
-  l === "p6"
-    ? active
-      ? "border-level-p6-strong bg-level-p6-strong text-white shadow-sm"
-      : "border-level-p6-strong/35 bg-level-p6/75 text-level-p6-strong hover:bg-level-p6"
-    : active
-      ? "border-level-m3-strong bg-level-m3-strong text-white shadow-sm"
-      : "border-level-m3-strong/35 bg-level-m3/75 text-level-m3-strong hover:bg-level-m3";
 const levelPillStyle = (l: Level) =>
   l === "p6"
     ? "border border-level-p6-strong/30 bg-level-p6 text-level-p6-strong"
     : "border border-level-m3-strong/30 bg-level-m3 text-level-m3-strong";
+const qualityPillTone = (p: number) =>
+  p < 50
+    ? "bg-destructive/15 text-destructive"
+    : p < 75
+      ? "bg-highlight-strong/20 text-foreground"
+      : "bg-primary/15 text-primary";
 const tone = (p: number) =>
   p < 50 ? "bg-destructive" : p < 75 ? "bg-highlight-strong" : "bg-primary";
 const scoreToneText = (p: number) =>
@@ -297,6 +299,16 @@ function StudentPage() {
       (a) => a.kind === "pre1" || a.kind === "pre2" || a.kind === "full" || a.kind === "diagnostic",
     );
     const exams = list.filter((a) => isExamAttemptKind(a.kind));
+    const pre1 = [...exams].reverse().find((a) => a.kind === "pre1") ?? null;
+    const pre2 = [...exams].reverse().find((a) => a.kind === "pre2") ?? null;
+    const pre1Pct = pre1 ? attemptItemsPct(pre1.items) : null;
+    const pre2Pct = pre2 ? attemptItemsPct(pre2.items) : null;
+    const preDelta = pre1Pct !== null && pre2Pct !== null ? pre2Pct - pre1Pct : null;
+    const annuals = list.filter((a) => a.kind === "full" && a.id.startsWith("annual:"));
+    const drills = list.filter((a) => a.kind === "drill");
+    const drillAvgPct = drills.length
+      ? Math.round(drills.reduce((s, d) => s + attemptItemsPct(d.items), 0) / drills.length)
+      : null;
     const lastExam = exams[exams.length - 1] ?? null;
     const first = tests[0] ? strandScores(tests[0].items) : new Map();
     const latest = new Map<string, { ok: number; n: number; pct: number }>();
@@ -346,7 +358,26 @@ function StudentPage() {
       .filter((x) => x.skill !== null && !isPassed(x.skill))
       .sort((a, b) => a.skill! - b.skill!);
     const next = nextTopic(topics);
-    return { list, tests, exams, lastExam, strands, weak, topics, passed, stuck, next };
+    return {
+      list,
+      tests,
+      exams,
+      pre1,
+      pre2,
+      pre1Pct,
+      pre2Pct,
+      preDelta,
+      annuals,
+      drills,
+      drillAvgPct,
+      lastExam,
+      strands,
+      weak,
+      topics,
+      passed,
+      stuck,
+      next,
+    };
   }, [attempts, level, subject]);
 
   const attemptById = useMemo(() => new Map(attempts.map((a) => [a.id, a])), [attempts]);
@@ -485,52 +516,44 @@ function StudentPage() {
                       </Button>
                     </div>
 
-                    {/* Level tabs + other-level badge */}
-                    <div className="no-print mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-3">
-                      <span className="text-xs font-semibold text-muted-foreground">ระดับชั้นที่ดู:</span>
-                      {(["p6", "m3"] as Level[]).map((l) => (
-                        <button
-                          key={l}
-                          type="button"
-                          onClick={() => {
-                            const hasCurrent = attempts.some(
-                              (a) => a.level === l && a.subject === subject,
-                            );
-                            const nextSubj = hasCurrent
-                              ? subject
-                              : (TEACHER_SUBJECTS.find((s) =>
-                                  attempts.some((a) => a.level === l && a.subject === s),
-                                ) ?? subject);
-                            pick(l, nextSubj);
-                          }}
-                          className={cn(
-                            "rounded-full border px-3.5 py-1 text-sm font-semibold transition-colors",
-                            levelChipStyle(l, l === level),
-                          )}
-                        >
-                          ระดับ {LEVEL_NAMES[l]}
-                        </button>
-                      ))}
-
-                      {otherLevelStats.total > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => pick(otherLevel, otherLevelStats.firstSubject)}
-                          className={cn(
-                            "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-opacity hover:opacity-90",
-                            levelPillStyle(otherLevel),
-                          )}
-                        >
-                          <span>
-                            มีผลในระดับ {LEVEL_NAMES[otherLevel]} อีก{" "}
-                            {otherLevelStats.exams > 0
-                              ? `สอบ ${otherLevelStats.exams} ครั้ง`
-                              : `ฝึก ${otherLevelStats.total} ครั้ง`}
-                          </span>
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </div>
+                    {/* Separated Blue ป.6 / Orange ม.3 + 4-Subject Filter */}
+                    <LevelSubjectFilter
+                      className="no-print mt-4 border-t border-border pt-3.5"
+                      level={level}
+                      onChangeLevel={(l) => {
+                        const hasCurrent = attempts.some(
+                          (a) => a.level === l && a.subject === subject,
+                        );
+                        const nextSubj = hasCurrent
+                          ? subject
+                          : (TEACHER_SUBJECTS.find((s) =>
+                              attempts.some((a) => a.level === l && a.subject === s),
+                            ) ?? subject);
+                        pick(l, nextSubj);
+                      }}
+                      subject={subject}
+                      onChangeSubject={(s) => pick(level, s)}
+                      levelExtra={
+                        otherLevelStats.total > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => pick(otherLevel, otherLevelStats.firstSubject)}
+                            className={cn(
+                              "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90",
+                              levelPillStyle(otherLevel),
+                            )}
+                          >
+                            <span>
+                              มีผลในระดับ {LEVEL_NAMES[otherLevel]} อีก{" "}
+                              {otherLevelStats.exams > 0
+                                ? `สอบ ${otherLevelStats.exams} ครั้ง`
+                                : `ฝึก ${otherLevelStats.total} ครั้ง`}
+                            </span>
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </button>
+                        ) : undefined
+                      }
+                    />
                   </div>
 
                   {/* 4-Subject Summary Card Strip (clickable to switch subject) */}
@@ -653,13 +676,16 @@ function StudentPage() {
                     </div>
                   </section>
 
-                  {/* Section 1: PRE O-NET & Full Exam Results */}
+                  {/* Part 1 & 4: PRE O-NET ครั้งที่ 1 (Pre-test) & ครั้งที่ 2 (Post-test) */}
                   <section className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
                     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
                       <div>
-                        <h2 className="flex items-center gap-2 font-display text-xl">
+                        <p className="text-xs font-semibold text-primary">
+                          ส่วนที่ 1 และ 4 · การวัดผลก่อน–หลังเรียน (Pre-test / Post-test)
+                        </p>
+                        <h2 className="mt-0.5 flex items-center gap-2 font-display text-xl">
                           <ClipboardCheck className="h-5 w-5 text-primary" />
-                          PRE O-NET และข้อสอบเต็มชุด · {SUBJECT_NAMES[subject]} {LEVEL_NAMES[level]}
+                          PRE O-NET ครั้งที่ 1 & 2 · {SUBJECT_NAMES[subject]} {LEVEL_NAMES[level]}
                         </h2>
                         <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                           <span className="inline-flex items-center gap-1">
@@ -669,11 +695,8 @@ function StudentPage() {
                               : "ยังไม่เคยสอบวิชานี้"}
                           </span>
                           <span>สอบจริง {subjectDetail.exams.length} ครั้ง</span>
-                          {subjectDetail.list.length > subjectDetail.exams.length && (
-                            <span>
-                              ฝึก/ข้อสอบย่อย {subjectDetail.list.length - subjectDetail.exams.length}{" "}
-                              ครั้ง
-                            </span>
+                          {subjectDetail.drills.length > 0 && (
+                            <span>ข้อสอบย่อย 20 ข้อ {subjectDetail.drills.length} ครั้ง</span>
                           )}
                         </p>
                       </div>
@@ -698,6 +721,112 @@ function StudentPage() {
                           </Button>
                         </div>
                       )}
+                    </div>
+
+                    {/* Hero Spotlight: PRE 1 (Pre-test) vs PRE 2 (Post-test) side-by-side */}
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="rounded-xl border-2 border-primary/25 bg-primary/5 p-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-primary">
+                            1. PRE O-NET ครั้งที่ 1 (Pre-test)
+                          </span>
+                          {subjectDetail.pre1Pct !== null && (
+                            <span
+                              className={cn(
+                                "rounded-full px-2 py-0.5 text-xs font-semibold",
+                                qualityPillTone(subjectDetail.pre1Pct),
+                              )}
+                            >
+                              {levelOf(subjectDetail.pre1Pct)}
+                            </span>
+                          )}
+                        </div>
+                        {subjectDetail.pre1 && subjectDetail.pre1Pct !== null ? (
+                          <div className="mt-2 flex items-baseline justify-between gap-2">
+                            <p
+                              className={cn(
+                                "font-display text-3xl font-bold",
+                                scoreToneText(subjectDetail.pre1Pct),
+                              )}
+                            >
+                              {subjectDetail.pre1Pct}%
+                            </p>
+                            <div className="text-right text-xs text-muted-foreground">
+                              <p>
+                                ถูก {subjectDetail.pre1.items.filter((i) => i.correct).length}/
+                                {subjectDetail.pre1.items.length} ข้อ
+                              </p>
+                              <p>{formatThaiDate(subjectDetail.pre1.at)}</p>
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="mt-2 text-sm text-muted-foreground">
+                            ยังไม่สอบ PRE O-NET ครั้งที่ 1
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="rounded-xl border-2 border-success/30 bg-success/5 p-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex items-center gap-1 text-xs font-semibold text-success">
+                            <TrendingUp className="h-3.5 w-3.5" />
+                            4. PRE O-NET ครั้งที่ 2 (Post-test)
+                          </span>
+                          {subjectDetail.pre2Pct !== null && (
+                            <span
+                              className={cn(
+                                "rounded-full px-2 py-0.5 text-xs font-semibold",
+                                qualityPillTone(subjectDetail.pre2Pct),
+                              )}
+                            >
+                              {levelOf(subjectDetail.pre2Pct)}
+                            </span>
+                          )}
+                        </div>
+                        {subjectDetail.pre2 && subjectDetail.pre2Pct !== null ? (
+                          <div className="mt-2 flex items-baseline justify-between gap-2">
+                            <div className="flex flex-wrap items-baseline gap-2">
+                              <p
+                                className={cn(
+                                  "font-display text-3xl font-bold",
+                                  scoreToneText(subjectDetail.pre2Pct),
+                                )}
+                              >
+                                {subjectDetail.pre2Pct}%
+                              </p>
+                              {subjectDetail.preDelta !== null && (
+                                <span
+                                  className={cn(
+                                    "rounded-full px-2 py-0.5 text-xs font-semibold",
+                                    subjectDetail.preDelta > 0
+                                      ? "bg-success/15 text-success"
+                                      : subjectDetail.preDelta < 0
+                                        ? "bg-destructive/15 text-destructive"
+                                        : "bg-secondary text-muted-foreground",
+                                  )}
+                                >
+                                  {subjectDetail.preDelta > 0
+                                    ? `พัฒนาการ +${subjectDetail.preDelta}%`
+                                    : subjectDetail.preDelta < 0
+                                      ? `เปลี่ยนแปลง ${subjectDetail.preDelta}%`
+                                      : "เท่าเดิม (0%)"}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-right text-xs text-muted-foreground">
+                              <p>
+                                ถูก {subjectDetail.pre2.items.filter((i) => i.correct).length}/
+                                {subjectDetail.pre2.items.length} ข้อ
+                              </p>
+                              <p>{formatThaiDate(subjectDetail.pre2.at)}</p>
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="mt-2 text-sm text-muted-foreground">
+                            ยังไม่สอบ PRE O-NET ครั้งที่ 2
+                          </p>
+                        )}
+                      </div>
                     </div>
 
                     {subjectDetail.list.length === 0 ? (
@@ -844,105 +973,152 @@ function StudentPage() {
                             </p>
                           </div>
                         )}
-
-                        <div>
-                          <p className="mb-1 text-sm font-semibold">
-                            {subjectDetail.tests.length
-                              ? "ประวัติผลสอบและการฝึกในวิชานี้"
-                              : "ผลการฝึกและสอบซ้ำที่ยังคงอยู่"}
-                          </p>
-                          <div className="divide-y divide-border text-sm">
-                            {[...subjectDetail.list].reverse().map((a) => (
-                              <div key={a.id} className="flex items-center gap-3 py-2">
-                                <span className="w-28 shrink-0 rounded-full bg-secondary px-2 py-0.5 text-center text-xs">
-                                  {KIND[a.kind]}
-                                </span>
-                                <span className="min-w-0 flex-1 truncate">{a.label}</span>
-                                <span className="shrink-0 font-semibold">
-                                  {attemptItemsPct(a.items)}%
-                                </span>
-                                <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">
-                                  {a.ms ? `${Math.round(a.ms / 60000)} นาที · ` : ""}
-                                  {new Date(a.at).toLocaleDateString("th-TH")}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
                       </>
                     )}
                   </section>
 
-                  {/* Section 2: Topic Mastery & Weak Topics */}
-                  {subjectDetail.list.length > 0 && (
-                    <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
-                      <h2 className="flex items-center gap-2 font-display text-xl">
-                        <BookOpen className="h-5 w-5 text-primary" />
-                        ความเชี่ยวชาญรายเรื่องและหัวข้อที่ควรเสริม · {SUBJECT_NAMES[subject]}{" "}
-                        {LEVEL_NAMES[level]}
-                      </h2>
+                  {/* Part 2: ข้อสอบ 4 ปีย้อนหลัง (จับเวลา) */}
+                  <section className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-semibold text-muted-foreground">ส่วนที่ 2</p>
+                        <h2 className="flex items-center gap-2 font-display text-xl">
+                          <Clock className="h-5 w-5 text-primary" />
+                          ข้อสอบ 4 ปีย้อนหลัง (จับเวลา) · {SUBJECT_NAMES[subject]} {LEVEL_NAMES[level]}
+                        </h2>
+                      </div>
+                      <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-foreground">
+                        {subjectDetail.annuals.length > 0
+                          ? `สอบแล้ว ${subjectDetail.annuals.length} รอบ`
+                          : "ยังไม่เคยสอบจับเวลา"}
+                      </span>
+                    </div>
+                    {subjectDetail.annuals.length > 0 ? (
+                      <AnnualResults attempts={attempts} level={level} subject={subject} teacher />
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        นักเรียนยังไม่เคยทำข้อสอบจริงรายปีแบบจับเวลาในวิชานี้
+                      </p>
+                    )}
+                  </section>
 
-                      <div className="mt-3 rounded-xl bg-secondary/60 p-3.5">
-                        <p className="text-sm font-semibold">
-                          ผ่านแล้ว {subjectDetail.passed.length}/{subjectDetail.topics.length} เรื่อง{" "}
-                          <span className="font-normal text-muted-foreground">(สกิล ≥ 75)</span>
-                        </p>
-                        <div className="mt-1.5 h-2 rounded-full bg-card">
-                          <div
-                            className="h-2 rounded-full bg-primary"
-                            style={{
-                              width: `${
-                                (subjectDetail.passed.length /
-                                  Math.max(1, subjectDetail.topics.length)) *
-                                100
-                              }%`,
-                            }}
-                          />
+                  {/* Part 3: ข้อสอบย่อย 20 ข้อ (ทักษะรายเรื่อง) */}
+                  <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-semibold text-muted-foreground">ส่วนที่ 3</p>
+                        <h2 className="flex items-center gap-2 font-display text-xl">
+                          <BookOpen className="h-5 w-5 text-primary" />
+                          ข้อสอบย่อย 20 ข้อ (ทักษะรายเรื่อง) · {SUBJECT_NAMES[subject]}{" "}
+                          {LEVEL_NAMES[level]}
+                        </h2>
+                      </div>
+                      <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-foreground">
+                        {subjectDetail.drills.length > 0
+                          ? `ฝึกแล้ว ${subjectDetail.drills.length} ครั้ง · เฉลี่ย ${subjectDetail.drillAvgPct}%`
+                          : "ยังไม่ได้ฝึกข้อสอบย่อย"}
+                      </span>
+                    </div>
+
+                    {subjectDetail.list.length === 0 ? (
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        ยังไม่มีข้อมูลทักษะรายเรื่องในวิชานี้
+                      </p>
+                    ) : (
+                      <>
+                        <div className="mt-3 rounded-xl bg-secondary/60 p-3.5">
+                          <p className="text-sm font-semibold">
+                            ผ่านแล้ว {subjectDetail.passed.length}/{subjectDetail.topics.length} เรื่อง{" "}
+                            <span className="font-normal text-muted-foreground">(สกิล ≥ 75)</span>
+                          </p>
+                          <div className="mt-1.5 h-2 rounded-full bg-card">
+                            <div
+                              className="h-2 rounded-full bg-primary"
+                              style={{
+                                width: `${
+                                  (subjectDetail.passed.length /
+                                    Math.max(1, subjectDetail.topics.length)) *
+                                  100
+                                }%`,
+                              }}
+                            />
+                          </div>
+                          {subjectDetail.stuck.length > 0 && (
+                            <>
+                              <p className="mt-3 text-sm font-semibold">
+                                ยังติดอยู่ ({subjectDetail.stuck.length} เรื่อง)
+                              </p>
+                              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                {subjectDetail.stuck.map((x) => (
+                                  <span
+                                    key={x.topic}
+                                    className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 text-xs"
+                                  >
+                                    {x.topic} · {x.skill} <StatusPill skill={x.skill} />
+                                  </span>
+                                ))}
+                              </div>
+                            </>
+                          )}
+                          {subjectDetail.next && (
+                            <p className="mt-3 text-xs text-muted-foreground">
+                              เรื่องถัดไปที่ควรติว: <b>{subjectDetail.next.topic}</b>
+                            </p>
+                          )}
                         </div>
-                        {subjectDetail.stuck.length > 0 && (
-                          <>
-                            <p className="mt-3 text-sm font-semibold">
-                              ยังติดอยู่ ({subjectDetail.stuck.length} เรื่อง)
+
+                        {subjectDetail.weak.length > 0 && (
+                          <div className="mt-4">
+                            <p className="text-sm font-semibold">
+                              หัวข้อที่ควรเสริม (ความถูกต้องต่ำกว่า 60%)
                             </p>
                             <div className="mt-1.5 flex flex-wrap gap-1.5">
-                              {subjectDetail.stuck.map((x) => (
+                              {subjectDetail.weak.map((w) => (
                                 <span
-                                  key={x.topic}
-                                  className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 text-xs"
+                                  key={w.topic}
+                                  className="rounded-full bg-destructive/10 px-2.5 py-1 text-xs font-medium text-destructive"
                                 >
-                                  {x.topic} · {x.skill} <StatusPill skill={x.skill} />
+                                  {w.topic} · ถูก {w.ok}/{w.n} ({w.pct}%)
                                 </span>
                               ))}
                             </div>
-                          </>
-                        )}
-                        {subjectDetail.next && (
-                          <p className="mt-3 text-xs text-muted-foreground">
-                            เรื่องถัดไปที่ควรติว: <b>{subjectDetail.next.topic}</b>
-                          </p>
-                        )}
-                      </div>
-
-                      {subjectDetail.weak.length > 0 && (
-                        <div className="mt-4">
-                          <p className="text-sm font-semibold">หัวข้อที่ควรเสริม (ความถูกต้องต่ำกว่า 60%)</p>
-                          <div className="mt-1.5 flex flex-wrap gap-1.5">
-                            {subjectDetail.weak.map((w) => (
-                              <span
-                                key={w.topic}
-                                className="rounded-full bg-destructive/10 px-2.5 py-1 text-xs font-medium text-destructive"
-                              >
-                                {w.topic} · ถูก {w.ok}/{w.n} ({w.pct}%)
-                              </span>
-                            ))}
                           </div>
-                        </div>
-                      )}
+                        )}
+                      </>
+                    )}
+                  </section>
+
+                  {/* Full Attempt History for this subject */}
+                  {subjectDetail.list.length > 0 && (
+                    <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 className="flex items-center gap-2 font-display text-xl">
+                          <History className="h-5 w-5 text-primary" />
+                          ประวัติทั้งหมดในวิชานี้
+                        </h2>
+                        <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
+                          {subjectDetail.list.length} รายการ
+                        </span>
+                      </div>
+                      <div className="mt-3 divide-y divide-border text-sm">
+                        {[...subjectDetail.list].reverse().map((a) => (
+                          <div key={a.id} className="flex items-center gap-3 py-2">
+                            <span className="w-32 shrink-0 rounded-full bg-secondary px-2 py-0.5 text-center text-xs">
+                              {KIND[a.kind]}
+                            </span>
+                            <span className="min-w-0 flex-1 truncate">{a.label}</span>
+                            <span className="shrink-0 font-semibold">
+                              {attemptItemsPct(a.items)}%
+                            </span>
+                            <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">
+                              {a.ms ? `${Math.round(a.ms / 60000)} นาที · ` : ""}
+                              {new Date(a.at).toLocaleDateString("th-TH")}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
                     </section>
                   )}
-
-                  {/* Section 3: Timed Annual Results */}
-                  <AnnualResults attempts={attempts} level={level} subject={subject} teacher />
 
                   {/* Section 4: Essay Answers for this student */}
                   <section className="no-print rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">

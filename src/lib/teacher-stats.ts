@@ -1,5 +1,5 @@
 import { baseTopic } from "@/data/analysis";
-import type { Level } from "@/data/catalog";
+import { SUBJECT_NAMES, type Level } from "@/data/catalog";
 import type { Subject } from "@/data/exam-types";
 import { strandOf, strandsFor } from "@/data/strands";
 import { classLabel, parseGrade } from "@/lib/assignments";
@@ -140,6 +140,57 @@ export type TeacherActionItems = {
   incompletePre1Students: number;
   crossLevelStudents: number;
   weakestStrand: SchoolWeakStrand | null;
+};
+
+export type SchoolSpiderItem = {
+  subject: Subject;
+  subjectName: string;
+  pre1: number | null;
+  pre2: number | null;
+  pre1Count: number;
+  pre2Count: number;
+};
+
+export type SubjectPre1Part = {
+  testedCount: number;
+  scopedCount: number;
+  avgPct: number | null;
+  distribution: QualityDistribution;
+};
+
+export type SubjectPre2Part = {
+  testedCount: number;
+  scopedCount: number;
+  avgPct: number | null;
+  avgDelta: number | null;
+  distribution: QualityDistribution;
+};
+
+export type SubjectAnnualPart = {
+  roundCount: number;
+  studentCount: number;
+  avgPct: number | null;
+  latestPct: number | null;
+};
+
+export type DrillTopicStat = {
+  topic: string;
+  sessions: number;
+  avgPct: number;
+};
+
+export type SubjectDrillPart = {
+  sessionCount: number;
+  studentCount: number;
+  avgPct: number | null;
+  topTopics: DrillTopicStat[];
+};
+
+export type SubjectFourParts = {
+  pre1: SubjectPre1Part;
+  pre2: SubjectPre2Part;
+  annual: SubjectAnnualPart;
+  drill: SubjectDrillPart;
 };
 
 const rowTime = (at: string) => {
@@ -670,5 +721,164 @@ export function computeTeacherActionItems(
     incompletePre1Students,
     crossLevelStudents,
     weakestStrand: strandCandidates[0] ?? null,
+  };
+}
+
+const buildDistribution = (pcts: (number | null)[]): QualityDistribution => {
+  const distribution: QualityDistribution = { good: 0, fair: 0, weak: 0, notTested: 0 };
+  for (const pct of pcts) {
+    if (pct === null) distribution.notTested += 1;
+    else if (pct >= 75) distribution.good += 1;
+    else if (pct >= 50) distribution.fair += 1;
+    else distribution.weak += 1;
+  }
+  return distribution;
+};
+
+/** School-wide 4-subject spider/radar chart data comparing PRE1 vs PRE2 for active students in one level. */
+export function computeSchoolSpiderData(
+  students: TeacherStudent[],
+  rows: TeacherAttemptRow[],
+  level: Level,
+): SchoolSpiderItem[] {
+  const { activeRows } = filterActiveSchoolData(students, rows);
+  const sortedActive = sortRowsAsc(activeRows);
+
+  return TEACHER_SUBJECTS.map((subject) => {
+    const latestPre1 = new Map<string, TeacherAttemptRow>();
+    const latestPre2 = new Map<string, TeacherAttemptRow>();
+
+    for (const r of sortedActive) {
+      if (r.level !== level || r.subject !== subject) continue;
+      if (r.kind === "pre1") latestPre1.set(r.user_id, r);
+      else if (r.kind === "pre2") latestPre2.set(r.user_id, r);
+    }
+
+    const pre1Rows = [...latestPre1.values()];
+    const pre2Rows = [...latestPre2.values()];
+
+    return {
+      subject,
+      subjectName: SUBJECT_NAMES[subject],
+      pre1: avgNums(pre1Rows.map((r) => attemptItemsPct(r.items))),
+      pre2: avgNums(pre2Rows.map((r) => attemptItemsPct(r.items))),
+      pre1Count: pre1Rows.length,
+      pre2Count: pre2Rows.length,
+    };
+  });
+}
+
+/** Cleanly separates a subject into 4 assessment parts (PRE1, PRE2, timed annual exams, and 20-Q drills). */
+export function computeSubjectFourParts(
+  students: TeacherStudent[],
+  rows: TeacherAttemptRow[],
+  level: Level,
+  subject: Subject,
+  room = "all",
+  options?: SubjectDeepDiveOptions,
+): SubjectFourParts {
+  const { activeStudents, activeRows } = filterActiveSchoolData(students, rows);
+  const scopedStudents = activeStudents.filter(
+    (s) =>
+      matchesRoomFilter(s, room) &&
+      (!options?.matchTargetLevel || targetLevelForGrade(s.grade) === level),
+  );
+  const scopedIds = new Set(scopedStudents.map((s) => s.id));
+  const scopedCount = scopedStudents.length;
+  const scopedSubjectRows = sortRowsAsc(
+    activeRows.filter(
+      (r) => scopedIds.has(r.user_id) && r.level === level && r.subject === subject,
+    ),
+  );
+
+  const latestPre1ByStudent = new Map<string, TeacherAttemptRow>();
+  const latestPre2ByStudent = new Map<string, TeacherAttemptRow>();
+  const annualRows: TeacherAttemptRow[] = [];
+  const latestAnnualByStudent = new Map<string, TeacherAttemptRow>();
+  const drillRows: TeacherAttemptRow[] = [];
+
+  for (const r of scopedSubjectRows) {
+    if (r.kind === "pre1") {
+      latestPre1ByStudent.set(r.user_id, r);
+    } else if (r.kind === "pre2") {
+      latestPre2ByStudent.set(r.user_id, r);
+    } else if (r.kind === "full" && r.id.startsWith("annual:")) {
+      annualRows.push(r);
+      latestAnnualByStudent.set(r.user_id, r);
+    } else if (r.kind === "drill") {
+      drillRows.push(r);
+    }
+  }
+
+  const pre1Pcts = [...latestPre1ByStudent.values()].map((r) => attemptItemsPct(r.items));
+  const pre2Pcts = [...latestPre2ByStudent.values()].map((r) => attemptItemsPct(r.items));
+
+  const deltas: number[] = [];
+  for (const [uid, pre2Row] of latestPre2ByStudent.entries()) {
+    const pre1Row = latestPre1ByStudent.get(uid);
+    if (pre1Row) {
+      deltas.push(attemptItemsPct(pre2Row.items) - attemptItemsPct(pre1Row.items));
+    }
+  }
+
+  const topicBuckets = new Map<string, { sessions: number; pctSum: number }>();
+  for (const r of drillRows) {
+    const rawTopic = r.items[0]?.topic ?? r.label.replace(/^ข้อสอบย่อย:\s*/, "");
+    const topic = baseTopic(rawTopic) || rawTopic.trim();
+    if (!topic) continue;
+    const entry = topicBuckets.get(topic) ?? { sessions: 0, pctSum: 0 };
+    entry.sessions += 1;
+    entry.pctSum += attemptItemsPct(r.items);
+    topicBuckets.set(topic, entry);
+  }
+
+  const topTopics: DrillTopicStat[] = [...topicBuckets.entries()]
+    .map(([topic, { sessions, pctSum }]) => ({
+      topic,
+      sessions,
+      avgPct: Math.round(pctSum / sessions),
+    }))
+    .sort(
+      (a, b) =>
+        b.sessions - a.sessions || a.avgPct - b.avgPct || a.topic.localeCompare(b.topic, "th"),
+    )
+    .slice(0, 8);
+
+  return {
+    pre1: {
+      testedCount: latestPre1ByStudent.size,
+      scopedCount,
+      avgPct: avgNums(pre1Pcts),
+      distribution: buildDistribution(
+        scopedStudents.map((s) => {
+          const r = latestPre1ByStudent.get(s.id);
+          return r ? attemptItemsPct(r.items) : null;
+        }),
+      ),
+    },
+    pre2: {
+      testedCount: latestPre2ByStudent.size,
+      scopedCount,
+      avgPct: avgNums(pre2Pcts),
+      avgDelta: avgNums(deltas),
+      distribution: buildDistribution(
+        scopedStudents.map((s) => {
+          const r = latestPre2ByStudent.get(s.id);
+          return r ? attemptItemsPct(r.items) : null;
+        }),
+      ),
+    },
+    annual: {
+      roundCount: annualRows.length,
+      studentCount: latestAnnualByStudent.size,
+      avgPct: avgNums(annualRows.map((r) => attemptItemsPct(r.items))),
+      latestPct: avgNums([...latestAnnualByStudent.values()].map((r) => attemptItemsPct(r.items))),
+    },
+    drill: {
+      sessionCount: drillRows.length,
+      studentCount: new Set(drillRows.map((r) => r.user_id)).size,
+      avgPct: avgNums(drillRows.map((r) => attemptItemsPct(r.items))),
+      topTopics,
+    },
   };
 }

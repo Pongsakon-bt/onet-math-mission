@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { subjectUi } from "@/components/subject-ui";
+import { SchoolRadarChart } from "@/components/teacher/SchoolRadarChart";
 import { SUBJECT_NAMES, type Level } from "@/data/catalog";
 import type { Subject } from "@/data/exam-types";
 import {
@@ -283,6 +284,9 @@ export function OverviewPanel({
           </div>
         )}
       </section>
+
+      {/* School-Wide 4-Subject Spider Web Radar Chart (ป.6 vs ม.3) */}
+      <SchoolRadarChart students={students} rows={rows} />
 
       {/* 4-Subject × p6/m3 Clickable Cards in Tinted Level Containers */}
       <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">

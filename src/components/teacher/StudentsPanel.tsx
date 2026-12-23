@@ -4,11 +4,11 @@ import { KeyRound, Search, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { subjectUi } from "@/components/subject-ui";
+import { LevelSubjectFilter } from "@/components/teacher/LevelSubjectFilter";
 import { SUBJECT_NAMES, type Level } from "@/data/catalog";
 import type { Subject } from "@/data/exam-types";
 import { classLabel } from "@/lib/assignments";
 import {
-  TEACHER_LEVELS,
   TEACHER_SUBJECTS,
   computeStudentMatrix,
   matchesRoomFilter,
@@ -143,25 +143,16 @@ export function StudentsPanel({
               ตารางคะแนน 4 วิชาในแถวเดียว · กดชื่อเพื่อดูผลรายบุคคลและตรวจข้อเขียน
             </p>
           </div>
-          <div className="flex items-center gap-1.5">
-            {TEACHER_LEVELS.map((l) => (
-              <button
-                key={l}
-                type="button"
-                onClick={() => {
-                  onChangeLevel(l);
-                  onChangeRoom("all");
-                }}
-                className={cn(
-                  "rounded-full border px-3 py-1 text-xs font-bold transition",
-                  l === level ? LEVEL_PILL[l].active : LEVEL_PILL[l].idle,
-                )}
-              >
-                ระดับ {LEVEL_NAMES[l]}
-              </button>
-            ))}
-          </div>
         </div>
+
+        <LevelSubjectFilter
+          className="mt-4"
+          level={level}
+          onChangeLevel={(l) => {
+            onChangeLevel(l);
+            onChangeRoom("all");
+          }}
+        />
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <div className="relative min-w-[200px] flex-1 sm:max-w-xs">

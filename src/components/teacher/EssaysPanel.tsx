@@ -11,6 +11,7 @@ import { suggestEssayGrade } from "@/lib/insights.functions";
 import { classLabel } from "@/lib/assignments";
 import { SUBJECT_NAMES, type Level } from "@/data/catalog";
 import type { Subject } from "@/data/exam-types";
+import { LevelSubjectFilter } from "@/components/teacher/LevelSubjectFilter";
 import type { TeacherAttemptRow, TeacherStudent } from "@/lib/teacher-stats";
 import { cn } from "@/lib/utils";
 
@@ -32,7 +33,6 @@ export type TeacherEssayRow = {
 type EssayFilter = "pending" | "graded" | "all";
 
 const LEVEL_NAMES: Record<Level, string> = { p6: "ป.6", m3: "ม.3" };
-const SUBJECTS = Object.keys(SUBJECT_NAMES) as Subject[];
 const SUBJ_BADGE: Record<Subject, string> = {
   math: "bg-subj-math/15 text-subj-math",
   thai: "bg-subj-thai/15 text-subj-thai",
@@ -49,6 +49,7 @@ export interface EssaysPanelProps {
 
 export function EssaysPanel({ students, rows, essays, onEssaySaved }: EssaysPanelProps) {
   const [status, setStatus] = useState<EssayFilter>("pending");
+  const [levelFilter, setLevelFilter] = useState<Level | "all">("all");
   const [subjectFilter, setSubjectFilter] = useState<Subject | "all">("all");
   const [roomFilter, setRoomFilter] = useState<string>("all");
   const [query, setQuery] = useState("");
@@ -98,13 +99,14 @@ export function EssaysPanel({ students, rows, essays, onEssaySaved }: EssaysPane
     return enriched.filter((item) => {
       if (status === "pending" && item.essay.score !== null) return false;
       if (status === "graded" && item.essay.score === null) return false;
+      if (levelFilter !== "all" && item.level !== levelFilter) return false;
       if (subjectFilter !== "all" && item.subject !== subjectFilter) return false;
       if (roomFilter !== "all" && item.room !== roomFilter) return false;
       if (q && !item.studentName.toLowerCase().includes(q) && !item.room.toLowerCase().includes(q))
         return false;
       return true;
     });
-  }, [enriched, status, subjectFilter, roomFilter, query]);
+  }, [enriched, status, levelFilter, subjectFilter, roomFilter, query]);
 
   return (
     <div className="space-y-4">
@@ -134,7 +136,17 @@ export function EssaysPanel({ students, rows, essays, onEssaySaved }: EssaysPane
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <LevelSubjectFilter
+          className="mt-4"
+          level={levelFilter}
+          allowAllLevels
+          onChangeLevelOrAll={setLevelFilter}
+          subject={subjectFilter}
+          allowAllSubjects
+          onChangeSubjectOrAll={setSubjectFilter}
+        />
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
             <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
@@ -145,19 +157,6 @@ export function EssaysPanel({ students, rows, essays, onEssaySaved }: EssaysPane
               aria-label="ค้นหาชื่อนักเรียนหรือห้อง"
             />
           </div>
-          <select
-            aria-label="กรองตามวิชา"
-            value={subjectFilter}
-            onChange={(e) => setSubjectFilter(e.target.value as Subject | "all")}
-            className="h-9 rounded-md border border-input bg-background px-2.5 text-sm"
-          >
-            <option value="all">ทุกวิชา</option>
-            {SUBJECTS.map((s) => (
-              <option key={s} value={s}>
-                {SUBJECT_NAMES[s]}
-              </option>
-            ))}
-          </select>
           <select
             aria-label="กรองตามห้อง"
             value={roomFilter}

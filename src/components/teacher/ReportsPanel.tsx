@@ -23,12 +23,11 @@ import {
   filterActiveSchoolData,
   matchesRoomFilter,
   targetLevelForGrade,
-  TEACHER_LEVELS,
-  TEACHER_SUBJECTS,
   type TeacherAttemptRow,
   type TeacherStudent,
 } from "@/lib/teacher-stats";
 import { cn } from "@/lib/utils";
+import { LevelSubjectFilter } from "./LevelSubjectFilter";
 import { SchoolReportPrint } from "./reports/SchoolReportPrint";
 import { SubjectReportPrint } from "./reports/SubjectReportPrint";
 import {
@@ -511,10 +510,27 @@ export function ReportsPanel({
               )}
             </div>
 
-            <div className="flex flex-wrap items-end gap-3">
-              {kind === "student" && studentScope === "room" ? (
-                <>
-                  <label className="flex min-w-[220px] flex-1 flex-col gap-1 text-xs font-medium">
+            <div className="space-y-3">
+              {kind === "subject" && (
+                <LevelSubjectFilter
+                  level={level}
+                  onChangeLevel={setLevel}
+                  subject={subject}
+                  onChangeSubject={setSubject}
+                />
+              )}
+
+              {kind === "student" && (
+                <LevelSubjectFilter
+                  level={level}
+                  onChangeLevel={setLevel}
+                  levelLabel={studentScope === "room" ? "ระดับข้อสอบที่รายงาน" : "ระดับชั้น"}
+                />
+              )}
+
+              <div className="flex flex-wrap items-end gap-3">
+                {kind === "student" && studentScope === "room" ? (
+                  <label className="flex min-w-[240px] flex-1 flex-col gap-1 text-xs font-medium">
                     <span>เลือกห้องเรียนที่ต้องการพิมพ์ทั้งห้อง</span>
                     <select
                       value={batchRoom}
@@ -538,109 +554,62 @@ export function ReportsPanel({
                       )}
                     </select>
                   </label>
-
-                  <label className="flex flex-col gap-1 text-xs font-medium">
-                    <span>ระดับข้อสอบที่รายงาน</span>
-                    <select
-                      value={level}
-                      onChange={(e) => setLevel(e.target.value as Level)}
-                      className={selectClass}
-                    >
-                      {TEACHER_LEVELS.map((l) => (
-                        <option key={l} value={l}>
-                          ระดับชั้น {LEVEL_NAMES[l]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </>
-              ) : (
-                <>
-                  <label className="flex flex-col gap-1 text-xs font-medium">
-                    <span>ระดับชั้น</span>
-                    <select
-                      value={level}
-                      onChange={(e) => setLevel(e.target.value as Level)}
-                      className={selectClass}
-                    >
-                      {TEACHER_LEVELS.map((l) => (
-                        <option key={l} value={l}>
-                          ระดับชั้น {LEVEL_NAMES[l]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  {kind === "subject" && (
+                ) : (
+                  <>
                     <label className="flex flex-col gap-1 text-xs font-medium">
-                      <span>รายวิชา</span>
+                      <span>ห้องเรียน</span>
                       <select
-                        value={subject}
-                        onChange={(e) => setSubject(e.target.value as Subject)}
+                        value={room}
+                        onChange={(e) => setRoom(e.target.value)}
                         className={selectClass}
                       >
-                        {TEACHER_SUBJECTS.map((s) => (
-                          <option key={s} value={s}>
-                            {SUBJECT_NAMES[s]}
+                        <option value="all">ทุกห้องในระดับ {LEVEL_NAMES[level]}</option>
+                        {levelRooms.map((r) => (
+                          <option key={r} value={r}>
+                            {r}
                           </option>
                         ))}
                       </select>
                     </label>
-                  )}
 
-                  <label className="flex flex-col gap-1 text-xs font-medium">
-                    <span>ห้องเรียน</span>
-                    <select
-                      value={room}
-                      onChange={(e) => setRoom(e.target.value)}
-                      className={selectClass}
-                    >
-                      <option value="all">ทุกห้องในระดับ {LEVEL_NAMES[level]}</option>
-                      {levelRooms.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  {kind === "student" && (
-                    <>
-                      <label className="flex min-w-[180px] flex-1 flex-col gap-1 text-xs font-medium">
-                        <span>ค้นหาชื่อนักเรียน</span>
-                        <div className="relative">
-                          <Search className="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-muted-foreground" />
-                          <Input
-                            value={studentQuery}
-                            onChange={(e) => setStudentQuery(e.target.value)}
-                            placeholder="พิมพ์ชื่อหรือนามสกุล..."
-                            className="h-9 pl-8 text-sm"
-                          />
-                        </div>
-                      </label>
-                      <label className="flex min-w-[220px] flex-1 flex-col gap-1 text-xs font-medium">
-                        <span>เลือกนักเรียน ({candidateStudents.length} คน)</span>
-                        <select
-                          value={selectedStudentId}
-                          onChange={(e) => setSelectedStudentId(e.target.value)}
-                          disabled={candidateStudents.length === 0}
-                          className={selectClass}
-                        >
-                          {candidateStudents.length === 0 ? (
-                            <option value="">ไม่พบนักเรียนในกลุ่มนี้</option>
-                          ) : (
-                            candidateStudents.map((s) => (
-                              <option key={s.id} value={s.id}>
-                                {s.first} {s.last} ({classLabel(s.grade, s.room)})
-                              </option>
-                            ))
-                          )}
-                        </select>
-                      </label>
-                    </>
-                  )}
-                </>
-              )}
+                    {kind === "student" && (
+                      <>
+                        <label className="flex min-w-[180px] flex-1 flex-col gap-1 text-xs font-medium">
+                          <span>ค้นหาชื่อนักเรียน</span>
+                          <div className="relative">
+                            <Search className="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-muted-foreground" />
+                            <Input
+                              value={studentQuery}
+                              onChange={(e) => setStudentQuery(e.target.value)}
+                              placeholder="พิมพ์ชื่อหรือนามสกุล..."
+                              className="h-9 pl-8 text-sm"
+                            />
+                          </div>
+                        </label>
+                        <label className="flex min-w-[220px] flex-1 flex-col gap-1 text-xs font-medium">
+                          <span>เลือกนักเรียน ({candidateStudents.length} คน)</span>
+                          <select
+                            value={selectedStudentId}
+                            onChange={(e) => setSelectedStudentId(e.target.value)}
+                            disabled={candidateStudents.length === 0}
+                            className={selectClass}
+                          >
+                            {candidateStudents.length === 0 ? (
+                              <option value="">ไม่พบนักเรียนในกลุ่มนี้</option>
+                            ) : (
+                              candidateStudents.map((s) => (
+                                <option key={s.id} value={s.id}>
+                                  {s.first} {s.last} ({classLabel(s.grade, s.room)})
+                                </option>
+                              ))
+                            )}
+                          </select>
+                        </label>
+                      </>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
           </div>
         )}

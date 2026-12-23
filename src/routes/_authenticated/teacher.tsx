@@ -3,7 +3,6 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { BookOpen, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageShell } from "@/components/PageShell";
-import { subjectUi } from "@/components/subject-ui";
 import { supabase } from "@/integrations/supabase/client";
 import { useAccount } from "@/lib/session";
 import { resetStudentPassword } from "@/lib/accounts.functions";
@@ -11,18 +10,16 @@ import { teacherUpdateStudent } from "@/lib/classes.functions";
 import type { TPerson } from "@/components/teacher/ClassTools";
 import { classLabel, parseGrade } from "@/lib/assignments";
 import { MIN_PASSWORD } from "@/lib/account-id";
-import { SUBJECT_NAMES, type Level } from "@/data/catalog";
+import type { Level } from "@/data/catalog";
 import type { Subject } from "@/data/exam-types";
 import {
-  TEACHER_LEVELS,
-  TEACHER_SUBJECTS,
   filterActiveSchoolData,
   type TeacherAttemptRow as Row,
   type TeacherStudent as Student,
 } from "@/lib/teacher-stats";
-import { cn } from "@/lib/utils";
 import { TutoringPlanner } from "@/components/teacher/TutoringPlanner";
 import { LearningLinks } from "@/components/LearningLinks";
+import { LevelSubjectFilter } from "@/components/teacher/LevelSubjectFilter";
 import { TeacherMobileNav, TeacherSidebar, type TeacherTab } from "@/components/teacher/TeacherNav";
 import { OverviewPanel } from "@/components/teacher/OverviewPanel";
 import { SubjectPanel } from "@/components/teacher/SubjectPanel";
@@ -69,24 +66,6 @@ export const Route = createFileRoute("/_authenticated/teacher")({
   }),
   component: TeacherPage,
 });
-
-const LEVEL_NAMES: Record<Level, string> = { p6: "ป.6", m3: "ม.3" };
-const LEVEL_PILL: Record<Level, { active: string; idle: string }> = {
-  p6: {
-    active: "border-level-p6-strong bg-level-p6-strong text-white shadow-sm",
-    idle: "border-level-p6-strong/30 bg-level-p6/60 text-level-p6-strong hover:bg-level-p6",
-  },
-  m3: {
-    active: "border-level-m3-strong bg-level-m3-strong text-white shadow-sm",
-    idle: "border-level-m3-strong/35 bg-level-m3/60 text-level-m3-strong hover:bg-level-m3",
-  },
-};
-const SUBJ_BG: Record<Subject, string> = {
-  math: "bg-subj-math border-subj-math text-white shadow-sm",
-  thai: "bg-subj-thai border-subj-thai text-white shadow-sm",
-  eng: "bg-subj-eng border-subj-eng text-white shadow-sm",
-  sci: "bg-subj-sci border-subj-sci text-white shadow-sm",
-};
 
 type SchoolMeta = {
   amphoe: string | null;
@@ -396,49 +375,13 @@ function TeacherPage() {
                     <p className="mt-0.5 text-sm text-muted-foreground">
                       จัดการลิงก์สื่อการเรียนรู้ของโรงเรียนได้สูงสุด 3 ช่องต่อหัวข้อ แยกตามระดับชั้นและรายวิชา
                     </p>
-                    <div className="mt-4 flex flex-wrap items-center gap-2">
-                      <div className="flex items-center gap-1.5">
-                        {TEACHER_LEVELS.map((l) => (
-                          <button
-                            key={l}
-                            type="button"
-                            onClick={() => setLevel(l)}
-                            className={cn(
-                              "rounded-full border px-3 py-1 text-xs font-bold transition",
-                              l === level ? LEVEL_PILL[l].active : LEVEL_PILL[l].idle,
-                            )}
-                          >
-                            {LEVEL_NAMES[l]}
-                          </button>
-                        ))}
-                      </div>
-                      <span className="hidden h-5 w-px bg-border sm:inline-block" aria-hidden />
-                      <div className="flex flex-wrap gap-1.5">
-                        {TEACHER_SUBJECTS.map((s) => {
-                          const ui = subjectUi(s);
-                          const Icon = ui.icon;
-                          const isSelected = s === subject;
-                          return (
-                            <button
-                              key={s}
-                              type="button"
-                              onClick={() => setSubject(s)}
-                              className={cn(
-                                "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition",
-                                isSelected
-                                  ? SUBJ_BG[s]
-                                  : "border-border bg-card text-foreground hover:bg-secondary",
-                              )}
-                            >
-                              <Icon
-                                className={cn("h-3.5 w-3.5", isSelected ? "text-white" : ui.text)}
-                              />
-                              {SUBJECT_NAMES[s]}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
+                    <LevelSubjectFilter
+                      className="mt-4"
+                      level={level}
+                      onChangeLevel={setLevel}
+                      subject={subject}
+                      onChangeSubject={setSubject}
+                    />
                   </section>
                   <LearningLinks level={level} subject={subject} />
                 </div>
