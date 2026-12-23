@@ -1,10 +1,23 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { BookOpen, GraduationCap, History, Home, LayoutGrid, LogOut, Menu, X } from "lucide-react";
+import {
+  BookOpen,
+  ExternalLink,
+  FileText,
+  GraduationCap,
+  History,
+  Home,
+  LayoutGrid,
+  LogOut,
+  Menu,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { classLabel } from "@/lib/assignments";
 import { targetLevelForGrade } from "@/lib/teacher-stats";
 import { cn } from "@/lib/utils";
+
+const MANUAL_PDF_URL = "/downloads/cool-quiz-onet-manual.pdf";
 
 export type StudentActiveKey = "overview" | "practice" | "history" | "p6" | "m3" | "home" | null;
 
@@ -177,6 +190,18 @@ export function StudentSidebar({
                 <span>หน้าหลัก</span>
               </Link>
             </li>
+            <li>
+              <a
+                href={MANUAL_PDF_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-foreground/85 transition hover:bg-secondary hover:text-foreground"
+              >
+                <FileText className="h-4 w-4 shrink-0" />
+                <span className="min-w-0 flex-1 truncate">คู่มือการใช้งาน (PDF)</span>
+                <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-60" />
+              </a>
+            </li>
           </ul>
         </div>
       </nav>
@@ -195,7 +220,7 @@ export function StudentSidebar({
   );
 }
 
-/** Fixed mobile bottom tab bar for signed-in students with a slide-up menu sheet. */
+/** Fixed mobile bottom tab bar for signed-in students with vibrant active highlights and a slide-up menu sheet. */
 export function StudentBottomBar({
   activeKey,
   studentName,
@@ -207,7 +232,22 @@ export function StudentBottomBar({
   const [menuOpen, setMenuOpen] = useState(false);
   const targetLevel = targetLevelForGrade(grade);
   const bankRoute = targetLevel === "m3" ? "/m3" : "/p6";
+  const levelAccent = targetLevel === "m3" ? "var(--nav-active)" : "var(--level-p6-strong)";
   const bankActive = activeKey === "p6" || activeKey === "m3";
+  const menuHighlighted = menuOpen || activeKey === "home";
+
+  const itemAccent = {
+    overview: levelAccent,
+    practice: "var(--subj-eng)",
+    history: "var(--subj-sci)",
+    bank:
+      activeKey === "m3"
+        ? "var(--nav-active)"
+        : activeKey === "p6"
+          ? "var(--level-p6-strong)"
+          : levelAccent,
+    menu: "var(--primary)",
+  };
 
   return (
     <>
@@ -265,6 +305,17 @@ export function StudentBottomBar({
                 <Home className="h-4 w-4 shrink-0" />
                 <span>หน้าหลัก</span>
               </Link>
+              <a
+                href={MANUAL_PDF_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setMenuOpen(false)}
+                className="flex items-center gap-3 rounded-xl bg-secondary/60 px-3.5 py-2.5 text-sm font-semibold text-foreground"
+              >
+                <FileText className="h-4 w-4 shrink-0 text-primary" />
+                <span className="flex-1">คู่มือการใช้งาน (PDF)</span>
+                <ExternalLink className="h-4 w-4 shrink-0 opacity-60" />
+              </a>
             </div>
 
             <div className="mt-4 border-t border-border pt-3">
@@ -288,61 +339,62 @@ export function StudentBottomBar({
         className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
       >
         <div className="grid grid-cols-5">
-          <Link
+          <StudentTabLink
             to="/dashboard"
-            search={{ tab: "overview" }}
-            aria-current={activeKey === "overview" ? "page" : undefined}
-            className={cn(
-              "flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold transition",
-              activeKey === "overview"
-                ? "text-primary"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <LayoutGrid className={cn("h-5 w-5", activeKey === "overview" && "stroke-[2.4]")} />
-            <span>ภาพรวม</span>
-          </Link>
-
-          <Link
+            tab="overview"
+            active={activeKey === "overview"}
+            accent={itemAccent.overview}
+            icon={
+              <LayoutGrid className={cn("h-5 w-5", activeKey === "overview" && "stroke-[2.5]")} />
+            }
+            label="ภาพรวม"
+          />
+          <StudentTabLink
             to="/dashboard"
-            search={{ tab: "practice" }}
-            aria-current={activeKey === "practice" ? "page" : undefined}
-            className={cn(
-              "flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold transition",
-              activeKey === "practice"
-                ? "text-primary"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <BookOpen className={cn("h-5 w-5", activeKey === "practice" && "stroke-[2.4]")} />
-            <span>ฝึก/เรียน</span>
-          </Link>
-
-          <Link
+            tab="practice"
+            active={activeKey === "practice"}
+            accent={itemAccent.practice}
+            icon={
+              <BookOpen className={cn("h-5 w-5", activeKey === "practice" && "stroke-[2.5]")} />
+            }
+            label="ฝึก/เรียน"
+          />
+          <StudentTabLink
             to="/dashboard"
-            search={{ tab: "history" }}
-            aria-current={activeKey === "history" ? "page" : undefined}
-            className={cn(
-              "flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold transition",
-              activeKey === "history"
-                ? "text-primary"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <History className={cn("h-5 w-5", activeKey === "history" && "stroke-[2.4]")} />
-            <span>ประวัติ</span>
-          </Link>
+            tab="history"
+            active={activeKey === "history"}
+            accent={itemAccent.history}
+            icon={<History className={cn("h-5 w-5", activeKey === "history" && "stroke-[2.5]")} />}
+            label="ประวัติ"
+          />
 
           <Link
             to={bankRoute}
             aria-current={bankActive ? "page" : undefined}
             className={cn(
-              "flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold transition",
-              bankActive ? "text-primary" : "text-muted-foreground hover:text-foreground",
+              "relative flex flex-col items-center justify-center px-1 py-1.5 text-[11px] transition",
+              bankActive ? "font-bold" : "font-medium text-muted-foreground hover:text-foreground",
             )}
+            style={bankActive ? { color: itemAccent.bank } : undefined}
           >
-            <GraduationCap className={cn("h-5 w-5", bankActive && "stroke-[2.4]")} />
-            <span>คลังข้อสอบ</span>
+            {bankActive && (
+              <span
+                aria-hidden
+                className="absolute left-1/2 top-0 h-1 w-8 -translate-x-1/2 rounded-b-full"
+                style={{ backgroundColor: itemAccent.bank }}
+              />
+            )}
+            <span
+              className="flex flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 transition"
+              style={
+                bankActive
+                  ? { backgroundColor: `color-mix(in oklab, ${itemAccent.bank} 15%, transparent)` }
+                  : undefined
+              }
+            >
+              <GraduationCap className={cn("h-5 w-5", bankActive && "stroke-[2.5]")} />
+              <span className="truncate leading-tight">คลังข้อสอบ</span>
+            </span>
           </Link>
 
           <button
@@ -350,17 +402,82 @@ export function StudentBottomBar({
             onClick={() => setMenuOpen((v) => !v)}
             aria-expanded={menuOpen}
             className={cn(
-              "flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold transition",
-              menuOpen || activeKey === "home"
-                ? "text-primary"
-                : "text-muted-foreground hover:text-foreground",
+              "relative flex flex-col items-center justify-center px-1 py-1.5 text-[11px] transition",
+              menuHighlighted
+                ? "font-bold"
+                : "font-medium text-muted-foreground hover:text-foreground",
             )}
+            style={menuHighlighted ? { color: itemAccent.menu } : undefined}
           >
-            <Menu className="h-5 w-5" />
-            <span>เมนู</span>
+            {menuHighlighted && (
+              <span
+                aria-hidden
+                className="absolute left-1/2 top-0 h-1 w-8 -translate-x-1/2 rounded-b-full"
+                style={{ backgroundColor: itemAccent.menu }}
+              />
+            )}
+            <span
+              className="flex flex-col items-center justify-center gap-0.5 rounded-xl px-2.5 py-1 transition"
+              style={
+                menuHighlighted
+                  ? { backgroundColor: `color-mix(in oklab, ${itemAccent.menu} 15%, transparent)` }
+                  : undefined
+              }
+            >
+              <Menu className={cn("h-5 w-5", menuHighlighted && "stroke-[2.5]")} />
+              <span className="leading-tight">เมนู</span>
+            </span>
           </button>
         </div>
       </nav>
     </>
+  );
+}
+
+function StudentTabLink({
+  to,
+  tab,
+  active,
+  accent,
+  icon,
+  label,
+}: {
+  to: "/dashboard";
+  tab: "overview" | "practice" | "history";
+  active: boolean;
+  accent: string;
+  icon: React.ReactNode;
+  label: string;
+}) {
+  return (
+    <Link
+      to={to}
+      search={{ tab }}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "relative flex flex-col items-center justify-center px-1 py-1.5 text-[11px] transition",
+        active ? "font-bold" : "font-medium text-muted-foreground hover:text-foreground",
+      )}
+      style={active ? { color: accent } : undefined}
+    >
+      {active && (
+        <span
+          aria-hidden
+          className="absolute left-1/2 top-0 h-1 w-8 -translate-x-1/2 rounded-b-full"
+          style={{ backgroundColor: accent }}
+        />
+      )}
+      <span
+        className="flex flex-col items-center justify-center gap-0.5 rounded-xl px-2.5 py-1 transition"
+        style={
+          active
+            ? { backgroundColor: `color-mix(in oklab, ${accent} 15%, transparent)` }
+            : undefined
+        }
+      >
+        {icon}
+        <span className="truncate leading-tight">{label}</span>
+      </span>
+    </Link>
   );
 }

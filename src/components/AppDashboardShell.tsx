@@ -18,28 +18,34 @@ const VALID_TEACHER_TABS: readonly TeacherTab[] = [
   "reports",
 ];
 
+function normalizePath(pathname: string) {
+  return pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+}
+
 function resolveTeacherTab(pathname: string, search: Record<string, unknown>): TeacherTab | null {
-  if (pathname === "/teacher") {
+  const path = normalizePath(pathname);
+  if (path === "/teacher") {
     const raw = search["tab"];
     if (typeof raw === "string" && (VALID_TEACHER_TABS as readonly string[]).includes(raw)) {
       return raw as TeacherTab;
     }
     return "overview";
   }
-  if (pathname.startsWith("/teacher/")) return "students";
+  if (path.startsWith("/teacher/")) return "students";
   return null;
 }
 
 function resolveStudentKey(pathname: string, search: Record<string, unknown>): StudentActiveKey {
-  if (pathname === "/dashboard") {
+  const path = normalizePath(pathname);
+  if (path === "/dashboard") {
     const raw = search["tab"];
     if (raw === "practice") return "practice";
     if (raw === "history") return "history";
     return "overview";
   }
-  if (pathname === "/p6" || pathname.startsWith("/bank/p6")) return "p6";
-  if (pathname === "/m3" || pathname.startsWith("/bank/m3")) return "m3";
-  if (pathname === "/") return "home";
+  if (path === "/p6" || path.startsWith("/bank/p6")) return "p6";
+  if (path === "/m3" || path.startsWith("/bank/m3")) return "m3";
+  if (path === "/") return "home";
   return null;
 }
 

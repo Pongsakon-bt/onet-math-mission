@@ -41,16 +41,18 @@ export function SiteNav(_props: { level?: Level }) {
               <span className="hidden sm:inline">{t.full}</span>
             </Link>
           ))}
-          <a
-            href="/downloads/cool-quiz-onet-manual.pdf"
-            target="_blank"
-            rel="noopener"
-            title="คู่มือการใช้งาน (PDF)"
-            className="inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-semibold text-nav-muted transition-colors hover:bg-nav-hover hover:text-nav-text"
-          >
-            <BookOpen className="h-4 w-4" />
-            <span>คู่มือ</span>
-          </a>
+          {account?.role !== "teacher" && account?.role !== "student" && (
+            <a
+              href="/downloads/cool-quiz-onet-manual.pdf"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="คู่มือการใช้งาน (PDF)"
+              className="inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-semibold text-nav-muted transition-colors hover:bg-nav-hover hover:text-nav-text"
+            >
+              <BookOpen className="h-4 w-4" />
+              <span>คู่มือ</span>
+            </a>
+          )}
           <FeedbackButton />
         </nav>
         <div className="flex min-w-0 items-center justify-end gap-2">

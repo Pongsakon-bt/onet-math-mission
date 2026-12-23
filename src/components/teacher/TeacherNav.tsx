@@ -3,7 +3,9 @@ import {
   BarChart3,
   BookOpen,
   CalendarDays,
+  ExternalLink,
   FileDown,
+  FileText,
   LayoutDashboard,
   LogOut,
   MoreHorizontal,
@@ -15,6 +17,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+const MANUAL_PDF_URL = "/downloads/cool-quiz-onet-manual.pdf";
+
 export type TeacherTab =
   "overview" | "subject" | "students" | "essays" | "tutoring" | "resources" | "staff" | "reports";
 
@@ -23,6 +27,7 @@ type NavItem = {
   label: string;
   shortLabel: string;
   icon: ComponentType<{ className?: string }>;
+  accent?: string;
 };
 
 type NavGroup = {
@@ -56,11 +61,35 @@ const TEACHER_NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-const PRIMARY_MOBILE_ITEMS: NavItem[] = [
-  { id: "overview", label: "ภาพรวมโรงเรียน", shortLabel: "ภาพรวม", icon: LayoutDashboard },
-  { id: "subject", label: "วิเคราะห์รายวิชา", shortLabel: "วิเคราะห์", icon: BarChart3 },
-  { id: "students", label: "รายชื่อนักเรียน", shortLabel: "นักเรียน", icon: Users },
-  { id: "essays", label: "ตรวจข้อเขียน", shortLabel: "ข้อเขียน", icon: PenLine },
+const PRIMARY_MOBILE_ITEMS: (NavItem & { accent: string })[] = [
+  {
+    id: "overview",
+    label: "ภาพรวมโรงเรียน",
+    shortLabel: "ภาพรวม",
+    icon: LayoutDashboard,
+    accent: "var(--primary)",
+  },
+  {
+    id: "subject",
+    label: "วิเคราะห์รายวิชา",
+    shortLabel: "วิเคราะห์",
+    icon: BarChart3,
+    accent: "var(--subj-math)",
+  },
+  {
+    id: "students",
+    label: "รายชื่อนักเรียน",
+    shortLabel: "นักเรียน",
+    icon: Users,
+    accent: "var(--subj-eng)",
+  },
+  {
+    id: "essays",
+    label: "ตรวจข้อเขียน",
+    shortLabel: "ข้อเขียน",
+    icon: PenLine,
+    accent: "var(--subj-thai)",
+  },
 ];
 
 const MORE_MOBILE_ITEMS: NavItem[] = [
@@ -145,6 +174,20 @@ export function TeacherSidebar({
                   </li>
                 );
               })}
+              {group.title === "จัดการโรงเรียนและรายงาน" && (
+                <li>
+                  <a
+                    href={MANUAL_PDF_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-foreground/85 transition hover:bg-secondary hover:text-foreground"
+                  >
+                    <FileText className="h-4 w-4 shrink-0" />
+                    <span className="min-w-0 flex-1 truncate">คู่มือการใช้งาน (PDF)</span>
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-60" />
+                  </a>
+                </li>
+              )}
             </ul>
           </div>
         ))}
@@ -166,7 +209,7 @@ export function TeacherSidebar({
   );
 }
 
-/** Fixed mobile bottom tab bar with 5 thumb-friendly items and a "เพิ่มเติม" drawer. */
+/** Fixed mobile bottom tab bar with 5 color-highlighted thumb-friendly items and a "เพิ่มเติม" drawer. */
 export function TeacherBottomBar({
   activeTab,
   onSelect,
@@ -177,6 +220,8 @@ export function TeacherBottomBar({
 }: TeacherNavProps) {
   const [moreOpen, setMoreOpen] = useState(false);
   const moreActive = MORE_MOBILE_ITEMS.some((i) => i.id === activeTab);
+  const moreHighlighted = moreActive || moreOpen;
+  const moreAccent = "var(--subj-sci)";
 
   return (
     <>
@@ -230,6 +275,18 @@ export function TeacherBottomBar({
                   </button>
                 );
               })}
+
+              <a
+                href={MANUAL_PDF_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setMoreOpen(false)}
+                className="flex w-full items-center gap-3 rounded-xl bg-secondary/50 px-3.5 py-2.5 text-left text-sm font-semibold text-foreground transition hover:bg-secondary"
+              >
+                <FileText className="h-4 w-4 shrink-0 text-primary" />
+                <span className="flex-1">คู่มือการใช้งาน (PDF)</span>
+                <ExternalLink className="h-4 w-4 shrink-0 opacity-60" />
+              </a>
             </div>
 
             {onSignOut && (
@@ -269,19 +326,38 @@ export function TeacherBottomBar({
                 }}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold transition",
-                  active ? "text-primary" : "text-muted-foreground hover:text-foreground",
+                  "relative flex flex-col items-center justify-center px-1 py-1.5 text-[11px] transition",
+                  active ? "font-bold" : "font-medium text-muted-foreground hover:text-foreground",
                 )}
+                style={active ? { color: item.accent } : undefined}
               >
-                <span className="relative">
-                  <Icon className={cn("h-5 w-5", active && "stroke-[2.4]")} />
-                  {badge !== null && (
-                    <span className="absolute -right-2.5 -top-1.5 rounded-full bg-destructive px-1.5 py-0.5 text-[9px] font-bold leading-none text-destructive-foreground">
-                      {badge > 99 ? "99+" : badge}
-                    </span>
-                  )}
+                {active && (
+                  <span
+                    aria-hidden
+                    className="absolute left-1/2 top-0 h-1 w-8 -translate-x-1/2 rounded-b-full"
+                    style={{ backgroundColor: item.accent }}
+                  />
+                )}
+                <span
+                  className="relative flex flex-col items-center justify-center gap-0.5 rounded-xl px-2.5 py-1 transition"
+                  style={
+                    active
+                      ? {
+                          backgroundColor: `color-mix(in oklab, ${item.accent} 15%, transparent)`,
+                        }
+                      : undefined
+                  }
+                >
+                  <span className="relative">
+                    <Icon className={cn("h-5 w-5", active && "stroke-[2.5]")} />
+                    {badge !== null && (
+                      <span className="absolute -right-2.5 -top-1.5 rounded-full bg-destructive px-1.5 py-0.5 text-[9px] font-bold leading-none text-destructive-foreground">
+                        {badge > 99 ? "99+" : badge}
+                      </span>
+                    )}
+                  </span>
+                  <span className="truncate leading-tight">{item.shortLabel}</span>
                 </span>
-                <span className="truncate">{item.shortLabel}</span>
               </button>
             );
           })}
@@ -291,14 +367,31 @@ export function TeacherBottomBar({
             onClick={() => setMoreOpen((v) => !v)}
             aria-expanded={moreOpen}
             className={cn(
-              "flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold transition",
-              moreActive || moreOpen
-                ? "text-primary"
-                : "text-muted-foreground hover:text-foreground",
+              "relative flex flex-col items-center justify-center px-1 py-1.5 text-[11px] transition",
+              moreHighlighted
+                ? "font-bold"
+                : "font-medium text-muted-foreground hover:text-foreground",
             )}
+            style={moreHighlighted ? { color: moreAccent } : undefined}
           >
-            <MoreHorizontal className="h-5 w-5" />
-            <span>เพิ่มเติม</span>
+            {moreHighlighted && (
+              <span
+                aria-hidden
+                className="absolute left-1/2 top-0 h-1 w-8 -translate-x-1/2 rounded-b-full"
+                style={{ backgroundColor: moreAccent }}
+              />
+            )}
+            <span
+              className="flex flex-col items-center justify-center gap-0.5 rounded-xl px-2.5 py-1 transition"
+              style={
+                moreHighlighted
+                  ? { backgroundColor: `color-mix(in oklab, ${moreAccent} 15%, transparent)` }
+                  : undefined
+              }
+            >
+              <MoreHorizontal className={cn("h-5 w-5", moreHighlighted && "stroke-[2.5]")} />
+              <span className="leading-tight">เพิ่มเติม</span>
+            </span>
           </button>
         </div>
       </nav>
