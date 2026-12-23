@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { BookOpen, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageShell } from "@/components/PageShell";
@@ -12,15 +13,11 @@ import { classLabel, parseGrade } from "@/lib/assignments";
 import { MIN_PASSWORD } from "@/lib/account-id";
 import type { Level } from "@/data/catalog";
 import type { Subject } from "@/data/exam-types";
-import {
-  filterActiveSchoolData,
-  type TeacherAttemptRow as Row,
-  type TeacherStudent as Student,
-} from "@/lib/teacher-stats";
+import type { TeacherAttemptRow as Row, TeacherStudent as Student } from "@/lib/teacher-stats";
 import { TutoringPlanner } from "@/components/teacher/TutoringPlanner";
 import { LearningLinks } from "@/components/LearningLinks";
 import { LevelSubjectFilter } from "@/components/teacher/LevelSubjectFilter";
-import { TeacherMobileNav, TeacherSidebar, type TeacherTab } from "@/components/teacher/TeacherNav";
+import type { TeacherTab } from "@/components/teacher/TeacherNav";
 import { OverviewPanel } from "@/components/teacher/OverviewPanel";
 import { SubjectPanel } from "@/components/teacher/SubjectPanel";
 import { StudentsPanel } from "@/components/teacher/StudentsPanel";
@@ -77,7 +74,7 @@ type SchoolMeta = {
 
 function TeacherPage() {
   const acc = useAccount();
-  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const routeNavigate = Route.useNavigate();
   const search = Route.useSearch();
   const tab: TeacherTab = search.tab ?? "overview";
@@ -171,8 +168,6 @@ function TeacherPage() {
     };
   }, [acc, tick]);
 
-  const { activeIds } = useMemo(() => filterActiveSchoolData(students, rows), [students, rows]);
-
   const pending = useMemo(() => {
     const m = new Map<string, number>();
     for (const e of essays) {
@@ -183,18 +178,11 @@ function TeacherPage() {
     return m;
   }, [essays]);
 
-  const activePendingCount = useMemo(() => {
-    let total = 0;
-    for (const [uid, count] of pending.entries()) {
-      if (activeIds.has(uid)) total += count;
-    }
-    return total;
-  }, [pending, activeIds]);
-
   const handleEssaySaved = (updated: TeacherEssayRow) => {
     setEssays((list) =>
       list.map((e) => (e.attempt_id === updated.attempt_id && e.qid === updated.qid ? updated : e)),
     );
+    void queryClient.invalidateQueries({ queryKey: ["teacher-pending-essays"] });
   };
 
   const reset = async (s: Student) => {
@@ -234,11 +222,6 @@ function TeacherPage() {
     setTick((t) => t + 1);
   };
 
-  const signOut = async () => {
-    await supabase.auth.signOut();
-    navigate({ to: "/login", replace: true });
-  };
-
   if (acc === undefined) {
     return (
       <PageShell title="แดชบอร์ดโรงเรียน">
@@ -266,165 +249,145 @@ function TeacherPage() {
 
   return (
     <PageShell title="แดชบอร์ดโรงเรียน" sub={`โรงเรียน${acc.schoolName}`} navigation level={level}>
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
-        <TeacherSidebar
-          activeTab={tab}
-          onSelect={setTab}
-          pendingEssays={activePendingCount}
-          teacherName={teacherFullName}
-          schoolName={acc.schoolName}
-          onSignOut={() => void signOut()}
-        />
+      <main className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-5xl px-3 py-4 sm:px-5 sm:py-6">
+          {tab === "overview" && (
+            <OverviewPanel
+              schoolCode={acc.school}
+              schoolName={acc.schoolName}
+              school={school}
+              teachersCount={teachers.length}
+              students={students}
+              rows={rows}
+              pending={pending}
+              onPickSubject={(l, s) => {
+                setLevel(l);
+                setSubject(s);
+                setRoom("all");
+                setTab("subject");
+              }}
+              onOpenEssays={() => setTab("essays")}
+              onOpenStudents={() => setTab("students")}
+              onSelectRoom={(r, l) => {
+                setLevel(l);
+                setRoom(r);
+                setTab("students");
+              }}
+            />
+          )}
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          <TeacherMobileNav
-            activeTab={tab}
-            onSelect={setTab}
-            pendingEssays={activePendingCount}
-            onSignOut={() => void signOut()}
-          />
+          {tab === "subject" && (
+            <SubjectPanel
+              students={students}
+              rows={rows}
+              level={level}
+              subject={subject}
+              room={room}
+              onChangeLevel={setLevel}
+              onChangeSubject={setSubject}
+              onChangeRoom={setRoom}
+              onOpenReports={() => setTab("reports")}
+            />
+          )}
 
-          <main className="min-h-0 flex-1 overflow-y-auto">
-            <div className="mx-auto max-w-5xl px-3 py-4 sm:px-5 sm:py-6">
-              {tab === "overview" && (
-                <OverviewPanel
-                  schoolCode={acc.school}
-                  schoolName={acc.schoolName}
-                  school={school}
-                  teachersCount={teachers.length}
-                  students={students}
-                  rows={rows}
-                  pending={pending}
-                  onPickSubject={(l, s) => {
-                    setLevel(l);
-                    setSubject(s);
-                    setRoom("all");
-                    setTab("subject");
-                  }}
-                  onOpenEssays={() => setTab("essays")}
-                  onOpenStudents={() => setTab("students")}
-                  onSelectRoom={(r, l) => {
-                    setLevel(l);
-                    setRoom(r);
-                    setTab("students");
-                  }}
-                />
-              )}
+          {tab === "students" && (
+            <StudentsPanel
+              schoolCode={acc.school}
+              students={students}
+              rows={rows}
+              pending={pending}
+              level={level}
+              room={room}
+              onChangeLevel={setLevel}
+              onChangeRoom={setRoom}
+              onResetPassword={(s) => void reset(s)}
+              onMoveRoom={(s) => void move(s)}
+              onToggleActive={(s) => void toggleActive(s)}
+            />
+          )}
 
-              {tab === "subject" && (
-                <SubjectPanel
-                  students={students}
-                  rows={rows}
-                  level={level}
-                  subject={subject}
-                  room={room}
-                  onChangeLevel={setLevel}
-                  onChangeSubject={setSubject}
-                  onChangeRoom={setRoom}
-                  onOpenReports={() => setTab("reports")}
-                />
-              )}
+          {tab === "essays" && (
+            <EssaysPanel
+              students={students}
+              rows={rows}
+              essays={essays}
+              onEssaySaved={handleEssaySaved}
+            />
+          )}
 
-              {tab === "students" && (
-                <StudentsPanel
-                  schoolCode={acc.school}
-                  students={students}
-                  rows={rows}
-                  pending={pending}
-                  level={level}
-                  room={room}
-                  onChangeLevel={setLevel}
-                  onChangeRoom={setRoom}
-                  onResetPassword={(s) => void reset(s)}
-                  onMoveRoom={(s) => void move(s)}
-                  onToggleActive={(s) => void toggleActive(s)}
-                />
-              )}
-
-              {tab === "essays" && (
-                <EssaysPanel
-                  students={students}
-                  rows={rows}
-                  essays={essays}
-                  onEssaySaved={handleEssaySaved}
-                />
-              )}
-
-              {tab === "tutoring" && (
-                <div className="space-y-4">
-                  <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
-                    <h1 className="flex items-center gap-2 font-display text-xl sm:text-2xl">
-                      <CalendarDays className="h-5 w-5 text-primary" /> แผนการติวและตารางติว
-                    </h1>
-                    <p className="mt-0.5 text-sm text-muted-foreground">
-                      จัดตารางติว O-NET รายสัปดาห์อัตโนมัติตามปฏิทินสอบและหัวข้อหลักสูตร
-                    </p>
-                  </section>
-                  <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-paper">
-                    <TutoringPlanner />
-                  </div>
-                </div>
-              )}
-
-              {tab === "resources" && (
-                <div className="space-y-4">
-                  <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
-                    <h1 className="flex items-center gap-2 font-display text-xl sm:text-2xl">
-                      <BookOpen className="h-5 w-5 text-primary" /> แหล่งเรียนรู้รายเรื่อง
-                    </h1>
-                    <p className="mt-0.5 text-sm text-muted-foreground">
-                      จัดการลิงก์สื่อการเรียนรู้ของโรงเรียนได้สูงสุด 3 ช่องต่อหัวข้อ แยกตามระดับชั้นและรายวิชา
-                    </p>
-                    <LevelSubjectFilter
-                      className="mt-4"
-                      level={level}
-                      onChangeLevel={setLevel}
-                      subject={subject}
-                      onChangeSubject={setSubject}
-                    />
-                  </section>
-                  <LearningLinks level={level} subject={subject} />
-                </div>
-              )}
-
-              {tab === "staff" && (
-                <StaffPanel
-                  schoolCode={acc.school}
-                  schoolName={acc.schoolName}
-                  school={school}
-                  teachers={teachers}
-                  students={students}
-                  onSelectRoom={(r, l) => {
-                    setLevel(l);
-                    setRoom(r);
-                    setTab("students");
-                  }}
-                />
-              )}
-
-              {tab === "reports" && (
-                <ReportsPanel
-                  school={{
-                    code: acc.school,
-                    name: acc.schoolName,
-                    amphoe: school?.amphoe ?? null,
-                    province: school?.province ?? null,
-                    area: school?.area ?? null,
-                  }}
-                  teacherName={teacherFullName}
-                  teachers={teachers}
-                  students={students}
-                  rows={rows}
-                  pending={pending}
-                  initialLevel={level}
-                  initialSubject={subject}
-                  initialRoom={room}
-                />
-              )}
+          {tab === "tutoring" && (
+            <div className="space-y-4">
+              <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
+                <h1 className="flex items-center gap-2 font-display text-xl sm:text-2xl">
+                  <CalendarDays className="h-5 w-5 text-primary" /> แผนการติวและตารางติว
+                </h1>
+                <p className="mt-0.5 text-sm text-muted-foreground">
+                  จัดตารางติว O-NET รายสัปดาห์อัตโนมัติตามปฏิทินสอบและหัวข้อหลักสูตร
+                </p>
+              </section>
+              <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-paper">
+                <TutoringPlanner />
+              </div>
             </div>
-          </main>
+          )}
+
+          {tab === "resources" && (
+            <div className="space-y-4">
+              <section className="rounded-2xl border border-border bg-card p-4 shadow-paper sm:p-6">
+                <h1 className="flex items-center gap-2 font-display text-xl sm:text-2xl">
+                  <BookOpen className="h-5 w-5 text-primary" /> แหล่งเรียนรู้รายเรื่อง
+                </h1>
+                <p className="mt-0.5 text-sm text-muted-foreground">
+                  จัดการลิงก์สื่อการเรียนรู้ของโรงเรียนได้สูงสุด 3 ช่องต่อหัวข้อ แยกตามระดับชั้นและรายวิชา
+                </p>
+                <LevelSubjectFilter
+                  className="mt-4"
+                  level={level}
+                  onChangeLevel={setLevel}
+                  subject={subject}
+                  onChangeSubject={setSubject}
+                />
+              </section>
+              <LearningLinks level={level} subject={subject} />
+            </div>
+          )}
+
+          {tab === "staff" && (
+            <StaffPanel
+              schoolCode={acc.school}
+              schoolName={acc.schoolName}
+              school={school}
+              teachers={teachers}
+              students={students}
+              onSelectRoom={(r, l) => {
+                setLevel(l);
+                setRoom(r);
+                setTab("students");
+              }}
+            />
+          )}
+
+          {tab === "reports" && (
+            <ReportsPanel
+              school={{
+                code: acc.school,
+                name: acc.schoolName,
+                amphoe: school?.amphoe ?? null,
+                province: school?.province ?? null,
+                area: school?.area ?? null,
+              }}
+              teacherName={teacherFullName}
+              teachers={teachers}
+              students={students}
+              rows={rows}
+              pending={pending}
+              initialLevel={level}
+              initialSubject={subject}
+              initialRoom={room}
+            />
+          )}
         </div>
-      </div>
+      </main>
     </PageShell>
   );
 }
